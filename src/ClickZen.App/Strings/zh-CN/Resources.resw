@@ -520,6 +520,7 @@
   <data name="Editor_Act_Wait" xml:space="preserve"><value>等待</value></data>
   <data name="Editor_Act_PlayRecording" xml:space="preserve"><value>播放录制</value></data>
   <data name="Editor_Act_SetVariable" xml:space="preserve"><value>设置变量</value></data>
+  <data name="Editor_Act_CsvRead" xml:space="preserve"><value>读取 CSV</value></data>
   <data name="Editor_Act_AdbShell" xml:space="preserve"><value>ADB 命令</value></data>
   <data name="Editor_Act_Log" xml:space="preserve"><value>写日志</value></data>
   <data name="Editor_Act_Stop" xml:space="preserve"><value>停止</value></data>
@@ -551,6 +552,14 @@
   <data name="Editor_Variable" xml:space="preserve"><value>变量</value></data>
   <data name="Editor_VariablePlaceholder" xml:space="preserve"><value>变量名</value></data>
   <data name="Editor_ValueExpression" xml:space="preserve"><value>新值（表达式）</value></data>
+  <data name="Editor_CsvPath" xml:space="preserve"><value>CSV 文件路径</value></data>
+  <data name="Editor_CsvPathHint" xml:space="preserve"><value>相对路径以方案文件所在目录为基准；也可填绝对路径。</value></data>
+  <data name="Editor_CsvRow" xml:space="preserve"><value>数据行号（从 1 开始）</value></data>
+  <data name="Editor_CsvHasHeader" xml:space="preserve"><value>首行是表头</value></data>
+  <data name="Editor_CsvColumn" xml:space="preserve"><value>列名或列号</value></data>
+  <data name="Editor_CsvColumnHint" xml:space="preserve"><value>有表头时可按列名（不区分大小写）查找，也可填从 1 开始的列号；留空时只写入行数变量。</value></data>
+  <data name="Editor_CsvOutputVariable" xml:space="preserve"><value>单元格保存到变量</value></data>
+  <data name="Editor_CsvCountVariable" xml:space="preserve"><value>数据行数保存到变量</value></data>
   <data name="Editor_Command" xml:space="preserve"><value>命令</value></data>
   <data name="Editor_AsRoot" xml:space="preserve"><value>以 su 执行</value></data>
   <data name="Editor_OutputVariable" xml:space="preserve"><value>输出保存到变量</value></data>
@@ -571,6 +580,7 @@
   <data name="Editor_Sum_WaitRange" xml:space="preserve"><value>{0}–{1} ms</value></data>
   <data name="Editor_Sum_PlayRecording" xml:space="preserve"><value>{0}，{1}×，{2} 次</value></data>
   <data name="Editor_Sum_SetVariable" xml:space="preserve"><value>{0} = {1}</value></data>
+  <data name="Editor_Sum_CsvRead" xml:space="preserve"><value>{0} · {1} 第 {2} 行</value></data>
   <data name="Editor_Sum_AdbShell" xml:space="preserve"><value>{0}</value></data>
   <data name="Editor_Sum_AdbShellRoot" xml:space="preserve"><value>su: {0}</value></data>
   <data name="Editor_Sum_Log" xml:space="preserve"><value>{0}</value></data>

@@ -520,6 +520,7 @@
   <data name="Editor_Act_Wait" xml:space="preserve"><value>Wait</value></data>
   <data name="Editor_Act_PlayRecording" xml:space="preserve"><value>Play recording</value></data>
   <data name="Editor_Act_SetVariable" xml:space="preserve"><value>Set variable</value></data>
+  <data name="Editor_Act_CsvRead" xml:space="preserve"><value>Read CSV</value></data>
   <data name="Editor_Act_AdbShell" xml:space="preserve"><value>ADB shell</value></data>
   <data name="Editor_Act_Log" xml:space="preserve"><value>Log</value></data>
   <data name="Editor_Act_Stop" xml:space="preserve"><value>Stop</value></data>
@@ -551,6 +552,14 @@
   <data name="Editor_Variable" xml:space="preserve"><value>Variable</value></data>
   <data name="Editor_VariablePlaceholder" xml:space="preserve"><value>Variable name</value></data>
   <data name="Editor_ValueExpression" xml:space="preserve"><value>New value (expression)</value></data>
+  <data name="Editor_CsvPath" xml:space="preserve"><value>CSV file path</value></data>
+  <data name="Editor_CsvPathHint" xml:space="preserve"><value>Relative paths are resolved against the scheme file's directory; absolute paths are also accepted.</value></data>
+  <data name="Editor_CsvRow" xml:space="preserve"><value>Data row (1-based)</value></data>
+  <data name="Editor_CsvHasHeader" xml:space="preserve"><value>First row is a header</value></data>
+  <data name="Editor_CsvColumn" xml:space="preserve"><value>Column name or number</value></data>
+  <data name="Editor_CsvColumnHint" xml:space="preserve"><value>With a header, match a column name (case-insensitive) or use a 1-based index; leave empty to only write the row count.</value></data>
+  <data name="Editor_CsvOutputVariable" xml:space="preserve"><value>Save cell to variable</value></data>
+  <data name="Editor_CsvCountVariable" xml:space="preserve"><value>Save row count to variable</value></data>
   <data name="Editor_Command" xml:space="preserve"><value>Command</value></data>
   <data name="Editor_AsRoot" xml:space="preserve"><value>Run as root (su)</value></data>
   <data name="Editor_OutputVariable" xml:space="preserve"><value>Save output to variable</value></data>
@@ -571,6 +580,7 @@
   <data name="Editor_Sum_WaitRange" xml:space="preserve"><value>{0}–{1} ms</value></data>
   <data name="Editor_Sum_PlayRecording" xml:space="preserve"><value>{0}, {1}×, {2} loops</value></data>
   <data name="Editor_Sum_SetVariable" xml:space="preserve"><value>{0} = {1}</value></data>
+  <data name="Editor_Sum_CsvRead" xml:space="preserve"><value>{0} · {1} row {2}</value></data>
   <data name="Editor_Sum_AdbShell" xml:space="preserve"><value>{0}</value></data>
   <data name="Editor_Sum_AdbShellRoot" xml:space="preserve"><value>su: {0}</value></data>
   <data name="Editor_Sum_Log" xml:space="preserve"><value>{0}</value></data>
