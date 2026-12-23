@@ -368,7 +368,9 @@
   <data name="Editor_TaskName.PlaceholderText" xml:space="preserve"><value>例如：领取每日奖励</value></data>
   <data name="Editor_Cooldown.Header" xml:space="preserve"><value>冷却 (ms)</value></data>
   <data name="Editor_Priority.Header" xml:space="preserve"><value>优先级</value></data>
-  <data name="Editor_RunLimit.Header" xml:space="preserve"><value>运行次数上限</value></data>
+  <data name="Editor_RunLimit.Header" xml:space="preserve"><value>运行次数上限</value></data>  
+  <data name="Editor_SequentialBlock" xml:space="preserve"><value>顺序执行</value></data>  
+  <data name="Editor_SequentialWaitTimeout" xml:space="preserve"><value>等待超时 (ms) </value></data>
   <data name="Editor_Orientation.Header" xml:space="preserve"><value>屏幕方向</value></data>
   <data name="Editor_PreconditionHeader.Text" xml:space="preserve"><value>前置条件</value></data>
   <data name="Editor_PreconditionHint.Text" xml:space="preserve"><value>每一轮先判断前置条件，满足后才会依次判断下面的规则。留空表示总是满足。</value></data>
