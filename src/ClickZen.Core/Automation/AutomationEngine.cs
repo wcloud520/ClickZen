@@ -222,10 +222,6 @@ public sealed class AutomationEngine
                 ctx.LastScore = preScore;
                 if (!EvalGroup(rule.When, ctx))
                 {
-                    if (task.SequentialBlock)
-                    {
-                        break;
-                    }
                     continue;
                 }
 
@@ -256,7 +252,7 @@ public sealed class AutomationEngine
                 }
 
                 // After a rotation the task's coordinates (and the precondition's match) belong to the old orientation.
-                if (rule.StopAfterMatch || rt.Disabled || rotated || task.SequentialBlock)
+                if (rule.StopAfterMatch || rt.Disabled || rotated)
                 {
                     break;
                 }
