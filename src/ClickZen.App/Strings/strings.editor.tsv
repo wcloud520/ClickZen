@@ -16,6 +16,8 @@ Editor_PreconditionHeader.Text	前置条件	Precondition
 Editor_PreconditionHint.Text	每一轮先判断前置条件，满足后才会依次判断下面的规则。留空表示总是满足。	Checked first every round; the rules below are only considered when it holds. Empty means always.
 Editor_RulesHeader.Text	规则	Rules
 Editor_RulesHint.Text	规则按顺序判断：条件满足时执行对应动作。勾选“匹配后停止”可跳过本轮剩余规则。	Rules are checked in order; when a rule's conditions hold its actions run. "Stop after match" skips the remaining rules this round.
+Editor_SequentialBlock   顺序执行   Sequential block
+Editor_SequentialWaitTimeout   等待超时 (ms)   Wait timeout (ms)
 # ---- General ----
 Editor_ExpandAll	展开所有规则	Expand all rules
 Editor_CollapseAll	全部折叠	Collapse all
