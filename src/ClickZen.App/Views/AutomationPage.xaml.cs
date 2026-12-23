@@ -10,6 +10,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Navigation;
 using Microsoft.Windows.Storage.Pickers;
 using Windows.System;
@@ -26,6 +27,9 @@ public sealed partial class AutomationPage : Page, IAutomationEditorHost
     private readonly ILocalizer _loc;
     private readonly IImageMatcher _matcher;
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(500) };
+    private readonly DispatcherTimer _logScrollTimer = new() { Interval = TimeSpan.FromMilliseconds(100) };
+    private ScrollViewer? _logScroll;
+    private bool _followLogTail = true;
     private DeviceEntry? _entry;
     private TaskItem? _dragged;
     private bool _summariesStale;
@@ -44,6 +48,14 @@ public sealed partial class AutomationPage : Page, IAutomationEditorHost
         Bench.Localizer = _loc;
         Bench.ScreenProvider = () => _entry is null ? default : RecordingService.CurrentScreen(_entry);
         _timer.Tick += (_, _) => OnTick();
+        _logScrollTimer.Tick += (_, _) =>
+        {
+            _logScrollTimer.Stop();
+            if (_followLogTail)
+            {
+                ScrollLogToBottom();
+            }
+        };
         TaskList.DragItemsStarting += (_, e) => _dragged = e.Items.OfType<TaskItem>().FirstOrDefault();
         TaskList.DragItemsCompleted += (_, _) =>
         {
@@ -120,6 +132,13 @@ public sealed partial class AutomationPage : Page, IAutomationEditorHost
         Service.Tasks.CollectionChanged -= OnTasksChanged;
         Service.Templates.CollectionChanged -= OnTemplatesChanged;
         _timer.Stop();
+        _logScrollTimer.Stop();
+        if (_logScroll is not null)
+        {
+            _logScroll.ViewChanging -= OnLogScrollChanging;
+            _logScroll = null;
+        }
+
         Bind(null);
     }
 
@@ -878,19 +897,68 @@ private void OnTaskOrientationChanged(AutomationTask task)
     {
         LogToggle.IsChecked = show;
         LogPanel.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
-        if (show && Service.Log.Count > 0)
+        if (show)
         {
-            LogList.ScrollIntoView(Service.Log[^1]);
+            _followLogTail = true;
+            ScrollLogToBottom();
         }
     }
 
     private void OnLogChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
     {
-        if (LogPanel.Visibility == Visibility.Visible && Service.Log.Count > 0
-            && e.Action == System.Collections.Specialized.NotifyCollectionChangedAction.Add)
+        // Throttle tail-following: high-frequency condition logs must not force a layout pass on every line.
+        if (LogPanel.Visibility == Visibility.Visible && _followLogTail
+            && e.Action == System.Collections.Specialized.NotifyCollectionChangedAction.Add
+            && !_logScrollTimer.IsEnabled)
+        {
+            _logScrollTimer.Start();
+        }
+    }
+
+    private void OnLogListLoaded(object sender, RoutedEventArgs e)
+    {
+        _logScroll = FindScrollViewer(LogList);
+        if (_logScroll is not null)
+        {
+            _logScroll.ViewChanging += OnLogScrollChanging;
+        }
+    }
+
+    private void OnLogScrollChanging(object? sender, ScrollViewerViewChangingEventArgs e)
+    {
+        var sv = sender as ScrollViewer;
+        if (sv is not null)
+        {
+            _followLogTail = sv.ScrollableHeight - e.FinalView.VerticalOffset <= 24;
+        }
+    }
+
+    private void ScrollLogToBottom()
+    {
+        if (LogPanel.Visibility != Visibility.Visible || Service.Log.Count == 0)
+        {
+            return;
+        }
+
+        if (_logScroll is { } sv)
+        {
+            sv.ChangeView(null, sv.ScrollableHeight, null, disableAnimation: true);
+        }
+        else
         {
             LogList.ScrollIntoView(Service.Log[^1]);
         }
+    }
+
+    private static ScrollViewer? FindScrollViewer(DependencyObject root)
+    {
+        if (root is ScrollViewer sv) return sv;
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            if (FindScrollViewer(VisualTreeHelper.GetChild(root, i)) is { } found) return found;
+        }
+
+        return null;
     }
 
     private void OnClearLogClick(object sender, RoutedEventArgs e) => Service.ClearLog();

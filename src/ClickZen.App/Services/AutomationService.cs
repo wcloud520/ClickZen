@@ -26,6 +26,7 @@ public sealed record TaskFiredInfo(DeviceRun Run, TaskFiredEventArgs Args, DateT
 public sealed partial class AutomationService : ObservableObject, IDisposable
 {
     public const int MaxLogEntries = 2000;
+    private const int LogTrimBatch = 100;
 
     private readonly DeviceHub _hub;
     private readonly SettingsService _settings;
@@ -73,7 +74,7 @@ public sealed partial class AutomationService : ObservableObject, IDisposable
     public ObservableCollection<DeviceRun> Runs { get; } = [];
 
     /// <summary>Run log (newest last, capped at <see cref="MaxLogEntries"/>).</summary>
-    public ObservableCollection<RunLogItem> Log { get; } = [];
+    public LogCollection Log { get; } = [];
 
     /// <summary>Global-scope variables shared by every device run of this instance.</summary>
     public VariableStore GlobalVariables { get; }
@@ -855,9 +856,9 @@ public sealed partial class AutomationService : ObservableObject, IDisposable
     public void AddLog(LogLevel level, string device, string message)
     {
         Log.Add(new RunLogItem(DateTime.Now, level, device, message));
-        while (Log.Count > MaxLogEntries)
+        if (Log.Count >= MaxLogEntries + LogTrimBatch)
         {
-            Log.RemoveAt(0);
+            Log.RemoveRange(0, LogTrimBatch);
         }
     }
 

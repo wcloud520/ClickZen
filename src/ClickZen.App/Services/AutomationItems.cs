@@ -1,3 +1,6 @@
+using System.Collections.ObjectModel;
+using System.Collections.Specialized;
+using System.ComponentModel;
 using System.Globalization;
 using ClickZen.Core.Automation;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -153,6 +156,32 @@ public sealed class RunLogItem
     public Brush? LevelBrush => AutomationUi.LevelBrush(Level);
 
     public override string ToString() => $"{TimeText} [{Device}] {Message}";
+}
+
+/// <summary>
+/// Observable log list that can trim a batch of old entries with one collection-change notification,
+/// instead of firing one Remove per line and reflowing the whole ListView.
+/// </summary>
+public sealed class LogCollection : ObservableCollection<RunLogItem>
+{
+    public void RemoveRange(int index, int count)
+    {
+        if (count <= 0)
+        {
+            return;
+        }
+
+        var removed = new List<RunLogItem>(count);
+        for (var i = 0; i < count; i++)
+        {
+            removed.Add(Items[index]);
+            Items.RemoveAt(index);
+        }
+
+        OnPropertyChanged(new PropertyChangedEventArgs(nameof(Count)));
+        OnPropertyChanged(new PropertyChangedEventArgs("Item[]"));
+        OnCollectionChanged(new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Remove, removed, index));
+    }
 }
 
 /// <summary>Helpers for x:Bind on the automation page.</summary>

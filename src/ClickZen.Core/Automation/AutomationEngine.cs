@@ -31,6 +31,7 @@ public sealed class AutomationEngine
     private readonly Dictionary<string, TaskRuntime> _runtime = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Expression?> _expressions = new(StringComparer.Ordinal);
     private readonly Dictionary<string, long> _warnedAt = new(StringComparer.Ordinal);
+    private readonly Dictionary<Condition, bool> _lastConditionResults = [];
     private long _startMs;
     private bool _needFreshFrame;
     private long _actionFrameSequence = -1;
@@ -453,7 +454,11 @@ public sealed class AutomationEngine
         foreach (var c in group.Conditions.Where(c => c.Enabled))
         {
             var v = EvalCondition(c, ctx);
-            Emit(LogLevel.Debug, $"{indent}  condition {Describe(c)} = {v}", ctx.Task.Id);
+            if (!_lastConditionResults.TryGetValue(c, out var prev) || prev != v)
+            {
+                _lastConditionResults[c] = v;
+                Emit(LogLevel.Debug, $"{indent}  condition {Describe(c)} = {v}", ctx.Task.Id);
+            }
             switch (group.Logic)
             {
                 case GroupLogic.All when !v: return false;
