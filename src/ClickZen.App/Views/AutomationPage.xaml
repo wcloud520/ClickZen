@@ -293,7 +293,7 @@
         <Border x:Name="LogPanel" Grid.Row="3" Style="{StaticResource CardBorderStyle}" Padding="0" Height="200" Visibility="Collapsed">
             <Grid>
                 <ListView x:Name="LogList" ItemsSource="{x:Bind Service.Log}" SelectionMode="Extended" Padding="0,4"
-                          ItemsUpdatingScrollMode="KeepScrollOffset" Loaded="OnLogListLoaded">
+                          Loaded="OnLogListLoaded">
                     <ListView.ItemContainerStyle>
                         <Style TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
                             <Setter Property="MinHeight" Value="22" />

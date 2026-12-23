@@ -841,13 +841,14 @@ public sealed class AutomationEngine
             return;
         }
 
-        var rowNo = (int)rowValue.AsInt;
-        if (rowNo < 1 || rowNo > dataCount)
+        var rowLong = rowValue.Value.AsInt;
+        if (rowLong < 1 || rowLong > dataCount)
         {
-            Emit(LogLevel.Warning, $"CSV read: row {rowNo} out of range (1..{dataCount}) in \"{path}\"", ctx.Task.Id);
+            Emit(LogLevel.Warning, $"CSV read: row {rowLong} out of range (1..{dataCount}) in \"{path}\"", ctx.Task.Id);
             return;
         }
 
+        var rowNo = (int)rowLong;
         var row = rows[headerOffset + rowNo - 1];
         var colText = Interpolate(a.Column, ctx);
         int colIndex;
