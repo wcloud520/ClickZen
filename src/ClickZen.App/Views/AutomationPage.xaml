@@ -242,6 +242,7 @@
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
@@ -257,12 +258,18 @@
                         <TextBlock x:Uid="Auto_Step" />
                     </StackPanel>
                 </Button>
-                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                <Button x:Name="StopButton" Grid.Column="2" Click="OnStopClick" IsEnabled="False">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon Glyph="&#xE71A;" FontSize="14" />
+                        <TextBlock x:Name="StopText" />
+                    </StackPanel>
+                </Button>
+                <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                     <TextBlock x:Uid="Auto_IntervalLabel" VerticalAlignment="Center" Style="{StaticResource CaptionTextBlockStyle}" />
                     <NumberBox x:Name="IntervalBox" Minimum="0" Maximum="600000" SmallChange="50" LargeChange="500" Width="120"
                                SpinButtonPlacementMode="Compact" ValueChanged="OnIntervalChanged" />
                 </StackPanel>
-                <DropDownButton x:Name="TargetButton" Grid.Column="3">
+                <DropDownButton x:Name="TargetButton" Grid.Column="4">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <FontIcon Glyph="&#xE8EA;" FontSize="14" />
                         <TextBlock x:Name="TargetText" />
@@ -271,9 +278,9 @@
                         <MenuFlyout x:Name="TargetFlyout" Placement="Top" Opening="OnTargetFlyoutOpening" />
                     </DropDownButton.Flyout>
                 </DropDownButton>
-                <TextBlock x:Name="RunStatusText" Grid.Column="4" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                <TextBlock x:Name="RunStatusText" Grid.Column="5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                            Style="{StaticResource CaptionTextBlockStyle}" />
-                <ToggleButton x:Name="LogToggle" Grid.Column="5" Click="OnLogToggleClick" Padding="10,5">
+                <ToggleButton x:Name="LogToggle" Grid.Column="6" Click="OnLogToggleClick" Padding="10,5">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <FontIcon Glyph="&#xE9D9;" FontSize="14" />
                         <TextBlock x:Uid="Auto_LogToggle" />

@@ -736,10 +736,13 @@ private void OnTaskOrientationChanged(AutomationTask task)
     private void UpdateRunControls()
     {
         var running = Service.IsRunning;
-        RunText.Text = running ? _loc["Auto_Stop"] : _loc["Auto_Run"];
-        RunGlyph.Glyph = running ? "\uE71A" : "\uE768";
-        RunButton.IsEnabled = !Service.IsStepping;
-        StepButton.IsEnabled = !running && !Service.IsStepping;
+        var stepping = Service.IsStepping;
+        RunText.Text = _loc["Auto_Run"];
+        RunGlyph.Glyph = "\uE768";
+        RunButton.IsEnabled = !running && !stepping;
+        StepButton.IsEnabled = !running && !stepping;
+        StopText.Text = _loc["Auto_Stop"];
+        StopButton.IsEnabled = running || stepping;
         TargetButton.IsEnabled = !running;
         UpdateRunStatus();
     }
@@ -809,6 +812,8 @@ private void OnTaskOrientationChanged(AutomationTask task)
     }
 
     private async void OnRunClick(object sender, RoutedEventArgs e) => await ToggleRunAsync();
+
+    private async void OnStopClick(object sender, RoutedEventArgs e) => await Service.StopAsync();
 
     internal async Task ToggleRunAsync()
     {

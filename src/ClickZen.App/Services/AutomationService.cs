@@ -35,6 +35,7 @@ public sealed partial class AutomationService : ObservableObject, IDisposable
     private readonly ILogger<AutomationService> _log;
     private readonly VariableSyncService _sync;
     private readonly Dictionary<string, (Scheme Scheme, AutomationEngine Engine, long Version)> _stepEngines = new(StringComparer.Ordinal);
+    private CancellationTokenSource? _stepCts;
     private DispatcherQueue? _ui;
     private bool _syncingTasks;
     private long _editVersion;
@@ -597,6 +598,15 @@ public sealed partial class AutomationService : ObservableObject, IDisposable
     /// <summary>Stops every engine and waits until they ended.</summary>
     public async Task StopAsync()
     {
+        try
+        {
+            _stepCts?.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+            // Step already finished.
+        }
+
         var pending = new List<Task>();
         foreach (var run in Runs)
         {
@@ -647,11 +657,19 @@ public sealed partial class AutomationService : ObservableObject, IDisposable
             return problems;
         }
 
+        _stepCts?.Dispose();
+        _stepCts = new CancellationTokenSource(TimeSpan.FromSeconds(60 * Math.Max(1, devices.Count)));
+        var stepCts = _stepCts;
         IsStepping = true;
         try
         {
             foreach (var entry in devices)
             {
+                if (stepCts.IsCancellationRequested)
+                {
+                    break;
+                }
+
                 var label = Label(entry);
                 try
                 {
@@ -667,13 +685,16 @@ public sealed partial class AutomationService : ObservableObject, IDisposable
                     }
 
                     var e = step.Engine;
-                    using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
-                    var keepGoing = await Task.Run(() => e.RunRoundAsync(cts.Token), cts.Token);
+                    var keepGoing = await Task.Run(() => e.RunRoundAsync(stepCts.Token), stepCts.Token);
                     AddLog(LogLevel.Information, label, Loc.Format("Auto_StepDone", e.Rounds));
                     if (!keepGoing)
                     {
                         _stepEngines.Remove(entry.Serial);
                     }
+                }
+                catch (OperationCanceledException) when (stepCts.IsCancellationRequested)
+                {
+                    break;
                 }
                 catch (Exception ex)
                 {
@@ -685,6 +706,12 @@ public sealed partial class AutomationService : ObservableObject, IDisposable
         }
         finally
         {
+            stepCts.Dispose();
+            if (ReferenceEquals(_stepCts, stepCts))
+            {
+                _stepCts = null;
+            }
+
             IsStepping = false;
         }
 
@@ -838,6 +865,16 @@ public sealed partial class AutomationService : ObservableObject, IDisposable
 
     public void Dispose()
     {
+        try
+        {
+            _stepCts?.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+            // Already finished.
+        }
+
+        _stepCts = null;
         foreach (var run in Runs)
         {
             try

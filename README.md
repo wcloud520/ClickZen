@@ -33,8 +33,7 @@
 
 前往 [Releases](https://github.com/Exmeaning/ClickZen/releases)：
 
-- `ClickZen-<版本>-win-x64.zip`：解压即用，启动最快（推荐）。
-- `ClickZen-<版本>-win-x64.exe`：单文件版。
+- `ClickZen-<版本>-win-x64.zip`：解压即用，启动最快。
 
 adb、scrcpy-server 和 FFmpeg 均已随程序附带，无需另外安装。
 

@@ -107,34 +107,25 @@ jobs:
           -p:Version=${{ steps.ver.outputs.version }}
           -o artifacts/folder
 
-      - name: Publish (single file)
-        run: >
-          dotnet publish src/ClickZen.App/ClickZen.App.csproj -c Release -r win-x64
-          -p:Version=${{ steps.ver.outputs.version }}
-          -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:IncludeAllContentForSelfExtract=true -p:EnableCompressionInSingleFile=true
-          -o artifacts/single
-
-      - name: Verify published outputs
+      - name: Verify published output
         shell: pwsh
         run: |
-          foreach ($kind in @("folder", "single")) {
-            $clean = "$env:RUNNER_TEMP\cz-release-$kind"
-            New-Item -ItemType Directory -Force $clean | Out-Null
-            if ($kind -eq "folder") { Copy-Item "artifacts/folder/*" $clean -Recurse } else { Copy-Item "artifacts/single/ClickZen.exe" $clean }
-            $env:CLICKZEN_DATA_DIR = "$env:RUNNER_TEMP\cz-release-$kind-data"
-            $env:CLICKZEN_SMOKE_MARKER = "$env:RUNNER_TEMP\cz-release-$kind-marker.txt"
-            $p = Start-Process "$clean\ClickZen.exe" -WorkingDirectory $clean -ArgumentList "--smoke --lang en-US" -PassThru
-            if (-not $p.WaitForExit(300000)) { $p.Kill(); throw "Published $kind smoke timed out" }
-            if ($p.ExitCode -ne 0 -or (Get-Content $env:CLICKZEN_SMOKE_MARKER) -ne "ok") { throw "Published $kind smoke failed" }
-            # The published app must carry ASP.NET Core and serve MCP (HTTP and the --mcp-stdio bridge).
-            $env:CLICKZEN_DATA_DIR = "$env:RUNNER_TEMP\cz-release-$kind-mcp"
-            $env:CLICKZEN_SMOKE_MARKER = "$env:RUNNER_TEMP\cz-release-$kind-mcp-marker.txt"
-            $p = Start-Process "$clean\ClickZen.exe" -WorkingDirectory $clean -ArgumentList "--selftest-mcp --lang en-US" -PassThru
-            if (-not $p.WaitForExit(300000)) { $p.Kill(); throw "Published $kind MCP self-test timed out" }
-            if ($p.ExitCode -ne 0 -or (Get-Content $env:CLICKZEN_SMOKE_MARKER -ErrorAction SilentlyContinue) -ne "ok") {
-              Get-ChildItem "$env:CLICKZEN_DATA_DIR\logs" -ErrorAction SilentlyContinue | Get-Content
-              throw "Published $kind MCP self-test failed"
-            }
+          $clean = "$env:RUNNER_TEMP\cz-release-folder"
+          New-Item -ItemType Directory -Force $clean | Out-Null
+          Copy-Item "artifacts/folder/*" $clean -Recurse
+          $env:CLICKZEN_DATA_DIR = "$env:RUNNER_TEMP\cz-release-folder-data"
+          $env:CLICKZEN_SMOKE_MARKER = "$env:RUNNER_TEMP\cz-release-folder-marker.txt"
+          $p = Start-Process "$clean\ClickZen.exe" -WorkingDirectory $clean -ArgumentList "--smoke --lang en-US" -PassThru
+          if (-not $p.WaitForExit(300000)) { $p.Kill(); throw "Published folder smoke timed out" }
+          if ($p.ExitCode -ne 0 -or (Get-Content $env:CLICKZEN_SMOKE_MARKER) -ne "ok") { throw "Published folder smoke failed" }
+          # The published app must carry ASP.NET Core and serve MCP (HTTP and the --mcp-stdio bridge).
+          $env:CLICKZEN_DATA_DIR = "$env:RUNNER_TEMP\cz-release-folder-mcp"
+          $env:CLICKZEN_SMOKE_MARKER = "$env:RUNNER_TEMP\cz-release-folder-mcp-marker.txt"
+          $p = Start-Process "$clean\ClickZen.exe" -WorkingDirectory $clean -ArgumentList "--selftest-mcp --lang en-US" -PassThru
+          if (-not $p.WaitForExit(300000)) { $p.Kill(); throw "Published folder MCP self-test timed out" }
+          if ($p.ExitCode -ne 0 -or (Get-Content $env:CLICKZEN_SMOKE_MARKER -ErrorAction SilentlyContinue) -ne "ok") {
+            Get-ChildItem "$env:CLICKZEN_DATA_DIR\logs" -ErrorAction SilentlyContinue | Get-Content
+            throw "Published folder MCP self-test failed"
           }
 
       - name: Package
@@ -143,7 +134,6 @@ jobs:
           $v = "${{ steps.ver.outputs.version }}"
           New-Item -ItemType Directory -Force dist | Out-Null
           Compress-Archive -Path artifacts/folder/* -DestinationPath "dist/ClickZen-$v-win-x64.zip"
-          Copy-Item artifacts/single/ClickZen.exe "dist/ClickZen-$v-win-x64.exe"
           Get-ChildItem dist | ForEach-Object { "{0}  {1}" -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name } | Set-Content dist/SHA256SUMS.txt
 
       - name: Upload artifacts
