@@ -103,6 +103,19 @@ internal static class RuleEditors
         panel.Children.Add(Section(loc["Editor_When"], loc["Editor_WhenHint"]));
         panel.Children.Add(ConditionEditors.Group(ctx, rule.When, touch));
 
+        var wait = Ui.IntBox(loc["Editor_SequentialWaitTimeout"], rule.SequentialWaitTimeoutMs,
+            0, 600_000, v => rule.SequentialWaitTimeoutMs = v, touch, step: 100);
+        wait.IsEnabled = rule.SequentialBlock;
+        Ui.SetTip(wait, loc["Editor_SequentialWaitTimeoutTip"]);
+        var sequential = Ui.Check(loc["Editor_SequentialBlock"], rule.SequentialBlock, v =>
+        {
+            rule.SequentialBlock = v;
+            wait.IsEnabled = v;
+        }, touch);
+        sequential.VerticalAlignment = VerticalAlignment.Bottom;
+        Ui.SetTip(sequential, loc["Editor_SequentialBlockTip"]);
+        panel.Children.Add(Ui.Columns("Auto,*", sequential, wait));
+
         panel.Children.Add(Section(loc["Editor_Then"], null));
         var actionsHost = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Stretch, IsTabStop = false };
         var pick = Ui.Combo(loc["Editor_Pick"], Picks.Select(p => loc["Editor_Pick_" + p]), Array.IndexOf(Picks, rule.Pick), i =>

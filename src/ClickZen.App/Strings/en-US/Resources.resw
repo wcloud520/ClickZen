@@ -368,14 +368,12 @@
   <data name="Editor_TaskName.PlaceholderText" xml:space="preserve"><value>e.g. Collect daily reward</value></data>
   <data name="Editor_Cooldown.Header" xml:space="preserve"><value>Cooldown (ms)</value></data>
   <data name="Editor_Priority.Header" xml:space="preserve"><value>Priority</value></data>
-  <data name="Editor_RunLimit.Header" xml:space="preserve"><value>Run limit</value></data>  
+  <data name="Editor_RunLimit.Header" xml:space="preserve"><value>Run limit</value></data>
   <data name="Editor_Orientation.Header" xml:space="preserve"><value>Screen orientation</value></data>
   <data name="Editor_PreconditionHeader.Text" xml:space="preserve"><value>Precondition</value></data>
   <data name="Editor_PreconditionHint.Text" xml:space="preserve"><value>Checked first every round; the rules below are only considered when it holds. Empty means always.</value></data>
   <data name="Editor_RulesHeader.Text" xml:space="preserve"><value>Rules</value></data>
-  <data name="Editor_RulesHint.Text" xml:space="preserve"><value>Rules are checked in order; when a rule's conditions hold its actions run. "Stop after match" skips the remaining rules this round.</value></data>
-  <data name="Editor_SequentialBlock.Header" xml:space="preserve"><value>Sequential block</value></data>
-  <data name="Editor_SequentialWaitTimeout.Header" xml:space="preserve"><value>Wait timeout (ms)</value></data>
+  <data name="Editor_RulesHint.Text" xml:space="preserve"><value>Rules are checked in order: by default the round waits for each rule's conditions before running it (turn this off or adjust the wait timeout per rule). "Stop after match" skips the remaining rules this round.</value></data>
   <data name="Editor_ExpandAll" xml:space="preserve"><value>Expand all rules</value></data>
   <data name="Editor_CollapseAll" xml:space="preserve"><value>Collapse all</value></data>
   <data name="Editor_EnabledTip" xml:space="preserve"><value>Enable / disable</value></data>
@@ -496,6 +494,10 @@
   <data name="Editor_Pick_RandomOne" xml:space="preserve"><value>Run one branch chosen by weight</value></data>
   <data name="Editor_StopAfterMatch" xml:space="preserve"><value>Stop after match</value></data>
   <data name="Editor_StopAfterMatchTip" xml:space="preserve"><value>After this rule runs, skip the task's remaining rules this round</value></data>
+  <data name="Editor_SequentialBlock" xml:space="preserve"><value>Sequential block</value></data>
+  <data name="Editor_SequentialBlockTip" xml:space="preserve"><value>When enabled, this round waits for this rule's conditions (up to the wait timeout) before running it; when disabled, the rule is skipped if its conditions do not hold.</value></data>
+  <data name="Editor_SequentialWaitTimeout" xml:space="preserve"><value>Wait timeout (ms)</value></data>
+  <data name="Editor_SequentialWaitTimeoutTip" xml:space="preserve"><value>Maximum time to wait for the conditions; 0 means no timeout (still bounded by the scheme's time limit).</value></data>
   <data name="Editor_SequentialHint" xml:space="preserve"><value>Actions run in order.</value></data>
   <data name="Editor_RandomHint" xml:space="preserve"><value>Each time the rule fires one branch is picked at random by weight. Branches with weight 0 are never picked.</value></data>
   <data name="Editor_Sum_Always" xml:space="preserve"><value>always</value></data>

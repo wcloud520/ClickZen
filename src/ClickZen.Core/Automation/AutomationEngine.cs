@@ -216,102 +216,64 @@ public sealed class AutomationEngine
             var preMatch = ctx.LastMatch;
             var preScore = ctx.LastScore;
             var fired = false;
-            if (task.SequentialBlock)
+            foreach (var rule in task.Rules.Where(r => r.Enabled))
             {
-                // 本轮内串行：每条规则 WaitUntil → 执行 → 下一条
-                foreach (var rule in task.Rules.Where(r => r.Enabled))
+                ct.ThrowIfCancellationRequested();
+                ctx.LastMatch = preMatch;
+                ctx.LastScore = preScore;
+                if (rule.SequentialBlock)
                 {
-                    ct.ThrowIfCancellationRequested();
-            
-                    var waited = await WaitUntilRuleAsync(rule, ctx, task, ct);
-                    if (!waited)
+                    // 按规则依次等待条件满足（受该规则的超时约束）后再执行
+                    if (!await WaitUntilRuleAsync(rule, ctx, task, ct))
                     {
                         // 超时或方案到时：结束该任务本次执行，不跑后续规则
                         break;
                     }
-            
-                    fired = true;
-                    rt.LastRule = rule.Name;
-                    TaskFired?.Invoke(this, new TaskFiredEventArgs(task.Id, task.Name, rule.Name,
-                        ctx.LastMatch is { } m ? new MatchResult(true, ctx.LastScore, new RectI(m.X, m.Y, 0, 0)) : null));
-                    Emit(LogLevel.Information,
-                        string.IsNullOrEmpty(rule.Name) ? $"{task.Name}: triggered" : $"{task.Name} / {rule.Name}: triggered",
-                        task.Id);
-            
-                    await ExecuteRuleAsync(rule, ctx, ct);
-                    if (ctx.StopScheme)
-                    {
-                        Emit(LogLevel.Information, $"{task.Name}: stop requested", task.Id);
-                        rt.RunCount++;
-                        rt.LastRunEndMs = _env.Clock.ElapsedMs;
-                        return false;
-                    }
-            
-                    if (ctx.TouchedScreen)
-                    {
-                        frame = await NextFrameAsync(ct) ?? frame;
-                        ctx.Frame = frame;
-                        ctx.TouchedScreen = false;
-                        ctx.Screen = ScreenSize(frame);
-                    }
-            
-                    // 执行后同步外层 frame，供同轮后续任务使用
-                    frame = ctx.Frame;
-            
-                    if (rule.StopAfterMatch || rt.Disabled)
-                    {
-                        break;
-                    }
-            
-                    if (!TaskOrientations.RunsOn(task, _scheme.RefSize, ctx.Screen))
-                    {
-                        Emit(LogLevel.Information, $"{task.Name}: orientation changed during sequential run, stopping task", task.Id);
-                        break;
-                    }
                 }
-            }
-            else
-            {
-                foreach (var rule in task.Rules.Where(r => r.Enabled))
+                else if (!EvalGroup(rule.When, ctx))
                 {
-                    ctx.LastMatch = preMatch;
-                    ctx.LastScore = preScore;
-                    if (!EvalGroup(rule.When, ctx))
-                    {
-                        continue;
-                    }
-    
-                    fired = true;
-                    rt.LastRule = rule.Name;
-                    TaskFired?.Invoke(this, new TaskFiredEventArgs(task.Id, task.Name, rule.Name,
-                        ctx.LastMatch is { } m ? new MatchResult(true, ctx.LastScore, new RectI(m.X, m.Y, 0, 0)) : null));
-                    Emit(LogLevel.Information, string.IsNullOrEmpty(rule.Name) ? $"{task.Name}: triggered" : $"{task.Name} / {rule.Name}: triggered", task.Id);
-    
-                    await ExecuteRuleAsync(rule, ctx, ct);
-                    if (ctx.StopScheme)
-                    {
-                        Emit(LogLevel.Information, $"{task.Name}: stop requested", task.Id);
-                        rt.RunCount++;
-                        rt.LastRunEndMs = _env.Clock.ElapsedMs;
-                        return false;
-                    }
-    
-                    var rotated = false;
-                    if (ctx.TouchedScreen)
-                    {
-                        frame = await NextFrameAsync(ct) ?? frame;
-                        ctx.Frame = frame;
-                        ctx.TouchedScreen = false;
-                        var after = ScreenSize(frame);
-                        rotated = TaskOrientations.Of(after) != TaskOrientations.Of(ctx.Screen);
-                        ctx.Screen = after;
-                    }
-    
-                    // After a rotation the task's coordinates (and the precondition's match) belong to the old orientation.
-                    if (rule.StopAfterMatch || rt.Disabled || rotated)
-                    {
-                        break;
-                    }
+                    continue;
+                }
+
+                fired = true;
+                rt.LastRule = rule.Name;
+                TaskFired?.Invoke(this, new TaskFiredEventArgs(task.Id, task.Name, rule.Name,
+                    ctx.LastMatch is { } m ? new MatchResult(true, ctx.LastScore, new RectI(m.X, m.Y, 0, 0)) : null));
+                Emit(LogLevel.Information, string.IsNullOrEmpty(rule.Name) ? $"{task.Name}: triggered" : $"{task.Name} / {rule.Name}: triggered", task.Id);
+
+                await ExecuteRuleAsync(rule, ctx, ct);
+                if (ctx.StopScheme)
+                {
+                    Emit(LogLevel.Information, $"{task.Name}: stop requested", task.Id);
+                    rt.RunCount++;
+                    rt.LastRunEndMs = _env.Clock.ElapsedMs;
+                    return false;
+                }
+
+                var rotated = false;
+                if (ctx.TouchedScreen)
+                {
+                    frame = await NextFrameAsync(ct) ?? frame;
+                    ctx.Frame = frame;
+                    ctx.TouchedScreen = false;
+                    var after = ScreenSize(frame);
+                    rotated = TaskOrientations.Of(after) != TaskOrientations.Of(ctx.Screen);
+                    ctx.Screen = after;
+                }
+
+                // 执行后同步外层 frame，供同轮后续任务使用
+                frame = ctx.Frame;
+
+                // After a rotation the task's coordinates (and the precondition's match) belong to the old orientation.
+                if (rule.StopAfterMatch || rt.Disabled || rotated)
+                {
+                    break;
+                }
+
+                if (!TaskOrientations.RunsOn(task, _scheme.RefSize, ctx.Screen))
+                {
+                    Emit(LogLevel.Information, $"{task.Name}: orientation changed during sequential run, stopping task", task.Id);
+                    break;
                 }
             }
             if (fired)
@@ -376,25 +338,27 @@ public sealed class AutomationEngine
     }
 
     // ------------------------------------------------------------------ conditions
+
+    /// <summary>Waits until <paramref name="rule"/>'s conditions hold, its timeout elapses, or the scheme's time limit is reached.</summary>
     private async Task<bool> WaitUntilRuleAsync(Rule rule, EvalContext ctx, AutomationTask task, CancellationToken ct)
     {
         var waitStart = _env.Clock.ElapsedMs;
         var interval = Math.Max(0, _scheme.Settings.CheckIntervalMs);
         var first = true;
-    
+
         while (true)
         {
             ct.ThrowIfCancellationRequested();
-    
+
             if (_scheme.Settings.MaxRunSeconds > 0 &&
                 _env.Clock.ElapsedMs - _startMs >= _scheme.Settings.MaxRunSeconds * 1000L)
             {
                 Emit(LogLevel.Information, "Time limit reached while waiting for a rule", task.Id);
                 return false;
             }
-    
-            if (task.SequentialWaitTimeoutMs > 0 &&
-                _env.Clock.ElapsedMs - waitStart >= task.SequentialWaitTimeoutMs)
+
+            if (rule.SequentialWaitTimeoutMs > 0 &&
+                _env.Clock.ElapsedMs - waitStart >= rule.SequentialWaitTimeoutMs)
             {
                 Emit(LogLevel.Warning,
                     string.IsNullOrEmpty(rule.Name)
@@ -403,42 +367,43 @@ public sealed class AutomationEngine
                     task.Id);
                 return false;
             }
-    
+
             if (!first)
             {
                 if (interval > 0)
                 {
                     await _env.Clock.DelayAsync(TimeSpan.FromMilliseconds(interval), ct);
                 }
-    
+
                 var frame = await NextFrameAsync(ct);
                 if (frame is null)
                 {
                     continue;
                 }
-    
+
                 ctx.Frame = frame;
                 ctx.Screen = ScreenSize(frame);
             }
-    
+
             first = false;
-    
+
             // 每次重新评估；不沿用上一条规则的 match，避免误用坐标
             ctx.LastMatch = null;
             ctx.LastScore = 0;
-    
+
             if (!TaskOrientations.RunsOn(task, _scheme.RefSize, ctx.Screen))
             {
                 // 方向不对：继续等转回来（仍受超时/取消约束）
                 continue;
             }
-    
+
             if (EvalGroup(rule.When, ctx))
             {
                 return true;
             }
         }
     }
+
     private sealed class EvalContext(Frame frame, SizeI screen, AutomationTask task, TaskRuntime runtime)
     {
         public Frame Frame { get; set; } = frame;

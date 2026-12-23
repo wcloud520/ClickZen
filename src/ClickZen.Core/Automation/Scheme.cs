@@ -113,10 +113,6 @@ public sealed class AutomationTask
     public int Priority { get; set; }
     /// <summary>Stop considering this task after it ran this many times (0 = unlimited).</summary>
     public int RunLimit { get; set; }
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-    public bool SequentialBlock { get; set; }
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-    public int SequentialWaitTimeoutMs { get; set; }
     /// <summary>Gate evaluated before the rules; empty = always.</summary>
     public ConditionGroup Precondition { get; set; } = new();
     public List<Rule> Rules { get; set; } = [];
@@ -140,6 +136,13 @@ public sealed class Rule
     public List<ActionBranch> Branches { get; set; } = [];
     /// <summary>After this rule fires, skip the remaining rules of the task this round.</summary>
     public bool StopAfterMatch { get; set; }
+    /// <summary>
+    /// When true, wait for <see cref="When"/> to hold (up to <see cref="SequentialWaitTimeoutMs"/>)
+    /// before running this rule in the current round; when false, skip the rule if it does not hold.
+    /// </summary>
+    public bool SequentialBlock { get; set; } = true;
+    /// <summary>Maximum time to wait for a sequential rule's conditions (0 = wait indefinitely).</summary>
+    public int SequentialWaitTimeoutMs { get; set; } = 30_000;
 }
 
 public sealed class ActionBranch

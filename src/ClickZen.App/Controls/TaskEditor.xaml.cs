@@ -130,9 +130,6 @@ public sealed partial class TaskEditor : UserControl
             CooldownBox.Value = _task.CooldownMs;
             PriorityBox.Value = _task.Priority;
             RunLimitBox.Value = _task.RunLimit;
-            SequentialBlockSwitch.IsOn = _task.SequentialBlock;
-            SequentialWaitBox.Value = _task.SequentialWaitTimeoutMs;
-            SequentialWaitBox.IsEnabled = _task.SequentialBlock;
             OrientationBox.SelectedIndex = Array.IndexOf(Orientations, _task.Orientation);
         }
         finally
@@ -223,23 +220,7 @@ public sealed partial class TaskEditor : UserControl
 
     private void OnRunLimitChanged(NumberBox sender, NumberBoxValueChangedEventArgs args) =>
         SetInt(sender, args, () => _task!.RunLimit, v => _task!.RunLimit = v);
-    private void OnSequentialBlockToggled(object sender, RoutedEventArgs e)
-    {
-        if (_task is null || _loading || _task.SequentialBlock == SequentialBlockSwitch.IsOn)
-        {
-            return;
-        }
-    
-        _task.SequentialBlock = SequentialBlockSwitch.IsOn;
-        SequentialWaitBox.IsEnabled = _task.SequentialBlock;
-        OnChanged();
-    }
-    
-    private void OnSequentialWaitTimeoutChanged(NumberBox sender, NumberBoxValueChangedEventArgs args) =>
-        SetInt(sender, args,
-            () => _task!.SequentialWaitTimeoutMs,
-            v => _task!.SequentialWaitTimeoutMs = v);
-    
+
     private void SetInt(NumberBox box, NumberBoxValueChangedEventArgs args, Func<int> get, Action<int> set)
     {
         if (_task is null || _loading)
