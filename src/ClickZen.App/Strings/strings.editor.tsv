@@ -13,9 +13,9 @@ Editor_Priority.Header	优先级	Priority
 Editor_RunLimit.Header	运行次数上限	Run limit
 Editor_Orientation.Header	屏幕方向	Screen orientation
 Editor_PreconditionHeader.Text	前置条件	Precondition
-Editor_PreconditionHint.Text	每一轮先判断前置条件，满足后才会依次判断下面的规则。留空表示总是满足。	Checked first every round; the rules below are only considered when it holds. Empty means always.
+Editor_PreconditionHint.Text	每一轮先判断前置条件，满足后才会依次判断下面的规则；默认开启循环等待。留空表示总是满足。	Checked first every round; the rules below are only considered when it holds. Loop wait is on by default. Empty means always.
 Editor_RulesHeader.Text	规则	Rules
-Editor_RulesHint.Text	规则按顺序判断：默认会等待每条规则的条件满足后再执行下一条（可在规则内关闭并调整等待超时）。勾选“匹配后停止”可跳过本轮剩余规则。	Rules are checked in order: by default the round waits for each rule's conditions before running it (turn this off or adjust the wait timeout per rule). "Stop after match" skips the remaining rules this round.
+Editor_RulesHint.Text	规则按顺序判断：默认开启循环等待，等待每条规则的条件满足后再执行下一条（可在规则内关闭并调整等待超时）。勾选“匹配后停止”可跳过本轮剩余规则。	Rules are checked in order: loop wait is on by default, waiting for each rule's conditions before running it (turn this off or adjust the wait timeout per rule). "Stop after match" skips the remaining rules this round.
 # ---- General ----
 Editor_ExpandAll	展开所有规则	Expand all rules
 Editor_CollapseAll	全部折叠	Collapse all
@@ -143,10 +143,10 @@ Editor_Pick_Sequential	按顺序执行全部动作	Run all actions in order
 Editor_Pick_RandomOne	按权重随机执行一个分支	Run one branch chosen by weight
 Editor_StopAfterMatch	匹配后停止	Stop after match
 Editor_StopAfterMatchTip	本规则执行后，跳过本任务在这一轮剩余的规则	After this rule runs, skip the task's remaining rules this round
-Editor_SequentialBlock	顺序执行	Sequential block
-Editor_SequentialBlockTip	开启后，本轮执行到本规则时会等待条件满足（不超过等待超时）再执行；关闭则条件不满足时跳过本规则。	When enabled, this round waits for this rule's conditions (up to the wait timeout) before running it; when disabled, the rule is skipped if its conditions do not hold.
-Editor_SequentialWaitTimeout	等待超时 (ms)	Wait timeout (ms)
-Editor_SequentialWaitTimeoutTip	等待条件满足的最长时间；0 表示不超时（仍受方案总时长限制）。	Maximum time to wait for the conditions; 0 means no timeout (still bounded by the scheme's time limit).
+Editor_LoopWait	循环等待	Loop wait
+Editor_LoopWaitTip	开启后，会循环等待条件满足（不超过等待超时）再继续；关闭则条件不满足时跳过。	When enabled, keep polling until the conditions hold (up to the wait timeout) before continuing; when disabled, skip if they do not hold.
+Editor_LoopWaitTimeout	等待超时 (ms)	Wait timeout (ms)
+Editor_LoopWaitTimeoutTip	等待条件满足的最长时间；0 表示不超时（仍受方案总时长限制）。	Maximum time to wait for the conditions; 0 means no timeout (still bounded by the scheme's time limit).
 Editor_SequentialHint	动作按顺序执行。	Actions run in order.
 Editor_RandomHint	每次触发时按权重随机选出一个分支执行。权重为 0 的分支不会被选中。	Each time the rule fires one branch is picked at random by weight. Branches with weight 0 are never picked.
 Editor_Sum_Always	总是	always

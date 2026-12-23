@@ -45,14 +45,14 @@ public sealed class AutomationEngineTests
         });
 
     private static AutomationTask Task(string name, ConditionGroup when, params AutomationAction[] then) =>
-        Task(name, when, sequentialBlock: true, then);
+        Task(name, when, loopWait: true, then);
 
-    private static AutomationTask Task(string name, ConditionGroup when, bool sequentialBlock, params AutomationAction[] then) => new()
+    private static AutomationTask Task(string name, ConditionGroup when, bool loopWait, params AutomationAction[] then) => new()
     {
         Id = name,
         Name = name,
         CooldownMs = 0,
-        Rules = [new Rule { Name = "r", When = when, Then = then.ToList(), SequentialBlock = sequentialBlock }],
+        Rules = [new Rule { Name = "r", When = when, Then = then.ToList(), LoopWait = loopWait }],
     };
 
     private static ConditionGroup Image(string id = "btn", bool expectFound = true, GroupLogic logic = GroupLogic.All) =>
@@ -178,9 +178,9 @@ public sealed class AutomationEngineTests
             Id = "t", Name = "t", CooldownMs = 0,
             Rules =
             [
-                new Rule { When = Always, Then = [new TextAction { Text = "1" }], SequentialBlock = false },
-                new Rule { When = Expr("false"), Then = [new TextAction { Text = "x" }], SequentialBlock = false },
-                new Rule { When = Always, Then = [new TextAction { Text = "2" }], SequentialBlock = false },
+                new Rule { When = Always, Then = [new TextAction { Text = "1" }], LoopWait = false },
+                new Rule { When = Expr("false"), Then = [new TextAction { Text = "x" }], LoopWait = false },
+                new Rule { When = Always, Then = [new TextAction { Text = "2" }], LoopWait = false },
             ],
         };
         await Engine(NewScheme(task)).RunAsync(Ct, maxRounds: 1);
@@ -261,7 +261,7 @@ public sealed class AutomationEngineTests
     public async Task Search_area_is_converted_to_frame_pixels()
     {
         var cond = new ImageCondition { TemplateId = "btn", Area = new RectI(100, 200, 300, 400) };
-        var scheme = NewScheme(Task("t", new ConditionGroup { Conditions = [cond] }, sequentialBlock: false, new TapAction()));
+        var scheme = NewScheme(Task("t", new ConditionGroup { Conditions = [cond] }, loopWait: false, new TapAction()));
         await Engine(scheme).RunAsync(Ct, maxRounds: 1);
 
         var call = Assert.Single(_matcher.Calls);
@@ -454,7 +454,7 @@ public sealed class AutomationEngineTests
     {
         // Template cut at the portrait reference (1000x2000) for 100x200 frames → scale 0.1, also on landscape frames.
         _frames.Rotate();
-        var task = Task("img", Image(), sequentialBlock: false, new TapAction { Target = new Target { Kind = TargetKind.LastMatch } });
+        var task = Task("img", Image(), loopWait: false, new TapAction { Target = new Target { Kind = TargetKind.LastMatch } });
         task.Orientation = TaskOrientation.Landscape;
         await RotatingEngine(NewScheme(task)).RunAsync(Ct, maxRounds: 1);
 
@@ -536,7 +536,7 @@ public sealed class AutomationEngineTests
     }
 
     [Fact]
-    public async Task Sequential_rule_waits_for_its_condition_before_running_later_rules()
+    public async Task Loop_wait_rule_waits_for_its_condition_before_running_later_rules()
     {
         // The first rule waits until the button appears; the second rule then runs in the same round.
         var matcher = new DelayedMatcher(2, new RectI(10, 20, 30, 40));
@@ -546,7 +546,7 @@ public sealed class AutomationEngineTests
             Rules =
             [
                 new Rule { Name = "wait", When = Image(), Then = [new TextAction { Text = "1" }] },
-                new Rule { Name = "next", When = Expr("false"), Then = [new TextAction { Text = "2" }], SequentialBlock = false },
+                new Rule { Name = "next", When = Expr("false"), Then = [new TextAction { Text = "2" }], LoopWait = false },
             ],
         };
         var engine = new AutomationEngine(NewScheme(task), new EngineEnvironment
@@ -582,14 +582,14 @@ public sealed class AutomationEngineTests
     }
 
     [Fact]
-    public async Task Sequential_rule_timeout_is_per_rule_and_stops_remaining_rules()
+    public async Task Loop_wait_rule_timeout_is_per_rule_and_stops_remaining_rules()
     {
         var task = new AutomationTask
         {
             Id = "t", Name = "t", CooldownMs = 0,
             Rules =
             [
-                new Rule { Name = "wait", When = Image(), Then = [new TextAction { Text = "1" }], SequentialWaitTimeoutMs = 1000 },
+                new Rule { Name = "wait", When = Image(), Then = [new TextAction { Text = "1" }], LoopWaitTimeoutMs = 1000 },
                 new Rule { Name = "next", When = Always, Then = [new TextAction { Text = "2" }] },
             ],
         };
@@ -598,5 +598,51 @@ public sealed class AutomationEngineTests
 
         Assert.Empty(_input.Calls);
         Assert.InRange(_clock.ElapsedMs, 1000, 1999);
+    }
+
+    [Fact]
+    public async Task Precondition_loop_wait_polls_until_it_holds_before_running_rules()
+    {
+        var matcher = new DelayedMatcher(2, new RectI(10, 20, 30, 40));
+        var task = new AutomationTask
+        {
+            Id = "t", Name = "t", CooldownMs = 0,
+            Precondition = Image(),
+            Rules = [new Rule { Name = "r", When = Always, Then = [new TextAction { Text = "ok" }] }],
+        };
+        var engine = new AutomationEngine(NewScheme(task), new EngineEnvironment
+        {
+            Frames = _frames,
+            Input = _input,
+            Matcher = matcher,
+            ScreenSize = () => Device,
+            Clock = _clock,
+            Random = new Random(1),
+        });
+
+        await engine.RunAsync(Ct, maxRounds: 1);
+
+        Assert.Equal(2, matcher.Calls);
+        Assert.Equal("ok", Assert.Single(_input.Calls).Text);
+    }
+
+    [Fact]
+    public async Task Precondition_and_rule_conditions_log_their_results()
+    {
+        var logs = new List<EngineLogEntry>();
+        var task = new AutomationTask
+        {
+            Id = "t", Name = "t", CooldownMs = 0,
+            Precondition = Expr("true"),
+            Rules = [new Rule { Name = "r", When = Expr("false"), Then = [new TextAction { Text = "x" }], LoopWait = false }],
+        };
+        var engine = Engine(NewScheme(task));
+        engine.Log += (_, e) => logs.Add(e);
+
+        await engine.RunAsync(Ct, maxRounds: 1);
+
+        Assert.Contains(logs, e => e.Message.Contains("t: precondition [All] = True"));
+        Assert.Contains(logs, e => e.Message.Contains("t / r [All] = False"));
+        Assert.Contains(logs, e => e.Message.Contains("condition expression(false) = False"));
     }
 }

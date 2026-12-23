@@ -139,7 +139,11 @@ public sealed partial class TaskEditor : UserControl
 
         UpdateOrientationHint();
         var ctx = new EditorContext(_loc, _host, Resources, ExpandedByTask.GetValue(_task, _ => []), OnChanged);
-        PreconditionHost.Content = ConditionEditors.Group(ctx, _task.Precondition, OnChanged);
+        var pre = new StackPanel { Spacing = 10 };
+        pre.Children.Add(ConditionEditors.Group(ctx, _task.Precondition, OnChanged));
+        pre.Children.Add(Ui.WaitOptions(ctx, _task.PreconditionLoopWait, _task.PreconditionLoopWaitTimeoutMs,
+            v => _task.PreconditionLoopWait = v, v => _task.PreconditionLoopWaitTimeoutMs = v, OnChanged));
+        PreconditionHost.Content = pre;
         RulesHost.Content = RuleEditors.List(ctx, _task.Rules, OnChanged);
     }
 

@@ -115,6 +115,13 @@ public sealed class AutomationTask
     public int RunLimit { get; set; }
     /// <summary>Gate evaluated before the rules; empty = always.</summary>
     public ConditionGroup Precondition { get; set; } = new();
+    /// <summary>
+    /// When true, keep polling <see cref="Precondition"/> until it holds (up to <see cref="PreconditionLoopWaitTimeoutMs"/>)
+    /// before considering the rules; when false, skip the task if it does not hold.
+    /// </summary>
+    public bool PreconditionLoopWait { get; set; } = true;
+    /// <summary>Maximum time to wait for <see cref="Precondition"/> (0 = wait indefinitely, still bounded by the scheme's time limit).</summary>
+    public int PreconditionLoopWaitTimeoutMs { get; set; } = 30_000;
     public List<Rule> Rules { get; set; } = [];
 }
 
@@ -137,12 +144,12 @@ public sealed class Rule
     /// <summary>After this rule fires, skip the remaining rules of the task this round.</summary>
     public bool StopAfterMatch { get; set; }
     /// <summary>
-    /// When true, wait for <see cref="When"/> to hold (up to <see cref="SequentialWaitTimeoutMs"/>)
+    /// When true, keep polling <see cref="When"/> until it holds (up to <see cref="LoopWaitTimeoutMs"/>)
     /// before running this rule in the current round; when false, skip the rule if it does not hold.
     /// </summary>
-    public bool SequentialBlock { get; set; } = true;
-    /// <summary>Maximum time to wait for a sequential rule's conditions (0 = wait indefinitely).</summary>
-    public int SequentialWaitTimeoutMs { get; set; } = 30_000;
+    public bool LoopWait { get; set; } = true;
+    /// <summary>Maximum time to wait for a rule's conditions (0 = wait indefinitely, still bounded by the scheme's time limit).</summary>
+    public int LoopWaitTimeoutMs { get; set; } = 30_000;
 }
 
 public sealed class ActionBranch

@@ -207,7 +207,16 @@ public sealed class AutomationEngine
             }
 
             var ctx = new EvalContext(frame, screen, task, rt);
-            if (!EvalGroup(task.Precondition, ctx))
+            var preLabel = $"{task.Name}: precondition";
+            if (task.PreconditionLoopWait)
+            {
+                if (!await WaitUntilAsync(task.Precondition, task, preLabel, ctx, task.PreconditionLoopWaitTimeoutMs, ct))
+                {
+                    // 前置条件超时或方案到时：本轮跳过该任务
+                    continue;
+                }
+            }
+            else if (!EvalGroup(task.Precondition, ctx, preLabel))
             {
                 continue;
             }
@@ -221,16 +230,17 @@ public sealed class AutomationEngine
                 ct.ThrowIfCancellationRequested();
                 ctx.LastMatch = preMatch;
                 ctx.LastScore = preScore;
-                if (rule.SequentialBlock)
+                var ruleLabel = string.IsNullOrEmpty(rule.Name) ? $"{task.Name}: rule" : $"{task.Name} / {rule.Name}";
+                if (rule.LoopWait)
                 {
-                    // 按规则依次等待条件满足（受该规则的超时约束）后再执行
-                    if (!await WaitUntilRuleAsync(rule, ctx, task, ct))
+                    // 循环等待该规则条件满足（受该规则的超时约束）后再执行
+                    if (!await WaitUntilAsync(rule.When, task, ruleLabel, ctx, rule.LoopWaitTimeoutMs, ct))
                     {
                         // 超时或方案到时：结束该任务本次执行，不跑后续规则
                         break;
                     }
                 }
-                else if (!EvalGroup(rule.When, ctx))
+                else if (!EvalGroup(rule.When, ctx, ruleLabel))
                 {
                     continue;
                 }
@@ -272,7 +282,7 @@ public sealed class AutomationEngine
 
                 if (!TaskOrientations.RunsOn(task, _scheme.RefSize, ctx.Screen))
                 {
-                    Emit(LogLevel.Information, $"{task.Name}: orientation changed during sequential run, stopping task", task.Id);
+                    Emit(LogLevel.Information, $"{task.Name}: orientation changed during loop wait, stopping task", task.Id);
                     break;
                 }
             }
@@ -339,8 +349,12 @@ public sealed class AutomationEngine
 
     // ------------------------------------------------------------------ conditions
 
-    /// <summary>Waits until <paramref name="rule"/>'s conditions hold, its timeout elapses, or the scheme's time limit is reached.</summary>
-    private async Task<bool> WaitUntilRuleAsync(Rule rule, EvalContext ctx, AutomationTask task, CancellationToken ct)
+    /// <summary>
+    /// Polls <paramref name="group"/> until it holds, <paramref name="timeoutMs"/> elapses, or the scheme's time limit is reached.
+    /// Used for both a task's precondition and a rule's conditions.
+    /// </summary>
+    private async Task<bool> WaitUntilAsync(ConditionGroup group, AutomationTask task, string label,
+        EvalContext ctx, int timeoutMs, CancellationToken ct)
     {
         var waitStart = _env.Clock.ElapsedMs;
         var interval = Math.Max(0, _scheme.Settings.CheckIntervalMs);
@@ -353,18 +367,13 @@ public sealed class AutomationEngine
             if (_scheme.Settings.MaxRunSeconds > 0 &&
                 _env.Clock.ElapsedMs - _startMs >= _scheme.Settings.MaxRunSeconds * 1000L)
             {
-                Emit(LogLevel.Information, "Time limit reached while waiting for a rule", task.Id);
+                Emit(LogLevel.Information, $"Time limit reached while waiting for {label}", task.Id);
                 return false;
             }
 
-            if (rule.SequentialWaitTimeoutMs > 0 &&
-                _env.Clock.ElapsedMs - waitStart >= rule.SequentialWaitTimeoutMs)
+            if (timeoutMs > 0 && _env.Clock.ElapsedMs - waitStart >= timeoutMs)
             {
-                Emit(LogLevel.Warning,
-                    string.IsNullOrEmpty(rule.Name)
-                        ? $"{task.Name}: sequential wait timed out"
-                        : $"{task.Name} / {rule.Name}: sequential wait timed out",
-                    task.Id);
+                Emit(LogLevel.Warning, $"{label}: loop wait timed out", task.Id);
                 return false;
             }
 
@@ -387,7 +396,7 @@ public sealed class AutomationEngine
 
             first = false;
 
-            // 每次重新评估；不沿用上一条规则的 match，避免误用坐标
+            // 每次重新评估；不沿用上一次的 match，避免误用坐标
             ctx.LastMatch = null;
             ctx.LastScore = 0;
 
@@ -397,7 +406,7 @@ public sealed class AutomationEngine
                 continue;
             }
 
-            if (EvalGroup(rule.When, ctx))
+            if (EvalGroup(group, ctx, label))
             {
                 return true;
             }
@@ -425,12 +434,26 @@ public sealed class AutomationEngine
     /// Any: true if a child is true (empty → false).
     /// None: true unless a child is true (empty → true).
     /// Children are evaluated left to right and short-circuit.
+    /// Logs each evaluated condition and, when <paramref name="label"/> is given, the group's result.
     /// </summary>
-    private bool EvalGroup(ConditionGroup group, EvalContext ctx)
+    private bool EvalGroup(ConditionGroup group, EvalContext ctx, string? label = null, int depth = 0)
     {
+        var result = Evaluate(group, ctx, depth);
+        if (label is not null)
+        {
+            Emit(LogLevel.Debug, $"{label} [{group.Logic}] = {result}", ctx.Task.Id);
+        }
+
+        return result;
+    }
+
+    private bool Evaluate(ConditionGroup group, EvalContext ctx, int depth)
+    {
+        var indent = new string(' ', depth * 2);
         foreach (var c in group.Conditions.Where(c => c.Enabled))
         {
             var v = EvalCondition(c, ctx);
+            Emit(LogLevel.Debug, $"{indent}  condition {Describe(c)} = {v}", ctx.Task.Id);
             switch (group.Logic)
             {
                 case GroupLogic.All when !v: return false;
@@ -441,7 +464,7 @@ public sealed class AutomationEngine
 
         foreach (var g in group.Groups)
         {
-            var v = EvalGroup(g, ctx);
+            var v = Evaluate(g, ctx, depth + 1);
             switch (group.Logic)
             {
                 case GroupLogic.All when !v: return false;
@@ -452,6 +475,16 @@ public sealed class AutomationEngine
 
         return group.Logic != GroupLogic.Any;
     }
+
+    private static string Describe(Condition c) =>
+        !string.IsNullOrWhiteSpace(c.Label) ? $"\"{c.Label}\" " : c switch
+        {
+            ImageCondition ic => $"image(\"{ic.TemplateId}\", expectFound={ic.ExpectFound}) ",
+            ColorCondition cc => $"color({cc.Color}, expectMatch={cc.ExpectMatch}) ",
+            ExpressionCondition ec => $"expression({ec.Expression}) ",
+            ElapsedCondition el => $"elapsed(>={el.AtLeastMs}ms, since={el.Since}) ",
+            _ => $"{c.GetType().Name} ",
+        };
 
     private bool EvalCondition(Condition c, EvalContext ctx) => c switch
     {
