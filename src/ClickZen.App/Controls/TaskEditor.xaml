@@ -112,6 +112,10 @@
                         </Grid>
                         <TextBox x:Name="NameBox" x:Uid="Editor_TaskName" TextChanged="OnNameChanged" />
                         <Grid ColumnSpacing="8">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="*" />
@@ -126,6 +130,22 @@
                             <NumberBox Grid.Column="2" x:Name="RunLimitBox" x:Uid="Editor_RunLimit" Style="{StaticResource EditorNumberStyle}"
                                        Minimum="0" Maximum="1000000" SmallChange="1" LargeChange="10"
                                        ValueChanged="OnRunLimitChanged" />
+                            <ToggleSwitch
+                                x:Name="SequentialBlockSwitch"
+                                x:Uid="Editor_SequentialBlock"
+                                IsOn="{x:Bind _task.SequentialBlock, Mode=OneWay}"
+                                Toggled="OnSequentialBlockToggled" />
+                            
+                            <NumberBox
+                                x:Name="SequentialWaitBox"
+                                x:Uid="Editor_SequentialWaitTimeout"
+                                Minimum="0"
+                                Maximum="600000"
+                                SmallChange="100"
+                                LargeChange="1000"
+                                SpinButtonPlacementMode="Compact"
+                                IsEnabled="{x:Bind SequentialBlockSwitch.IsOn, Mode=OneWay}"
+                                ValueChanged="OnSequentialWaitTimeoutChanged" />
                         </Grid>
                         <StackPanel Spacing="4">
                             <ComboBox x:Name="OrientationBox" x:Uid="Editor_Orientation" HorizontalAlignment="Stretch" MinWidth="0"
