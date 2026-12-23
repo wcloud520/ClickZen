@@ -131,7 +131,7 @@
                                        ValueChanged="OnRunLimitChanged" />
                             <ToggleSwitch
                                 x:Name="SequentialBlockSwitch"
-                                x:Uid="Editor_SequentialBlock"  Style="{StaticResource EditorNumberStyle}"
+                                x:Uid="Editor_SequentialBlock"
                                 IsOn="{x:Bind _task.SequentialBlock, Mode=OneWay}"
                                 Toggled="OnSequentialBlockToggled" />
                             
@@ -143,7 +143,7 @@
                                 SmallChange="100"
                                 LargeChange="1000"
                                 SpinButtonPlacementMode="Compact"
-                                IsEnabled="{x:Bind SequentialBlockSwitch.IsOn, Mode=OneWay}"  Style="{StaticResource EditorNumberStyle}"
+                                IsEnabled="{x:Bind SequentialBlockSwitch.IsOn, Mode=OneWay}"
                                 ValueChanged="OnSequentialWaitTimeoutChanged" />
                         </Grid>
                         <StackPanel Spacing="4">
