@@ -668,6 +668,7 @@ public sealed class AutomationEngineTests
             scheme.Variables.Add(new VariableDefinition { Name = "username", Type = VariableType.String, Initial = "" });
             scheme.Variables.Add(new VariableDefinition { Name = "password", Type = VariableType.String, Initial = "" });
             scheme.Variables.Add(new VariableDefinition { Name = "game_region", Type = VariableType.String, Initial = "" });
+            scheme.Settings.ClearVariablesOnStop = false;
             var engine = Engine(scheme, baseDirectory: dir);
             var logs = new List<EngineLogEntry>();
             engine.Log += (_, e) => logs.Add(e);
@@ -698,6 +699,7 @@ public sealed class AutomationEngineTests
             var scheme = NewScheme(Task("t", Always, loopWait: false,
                 new CsvReadAction { Path = "accounts.csv", HasHeader = false, Row = "2", Column = "2", OutputVariable = "password" }));
             scheme.Variables.Add(new VariableDefinition { Name = "password", Type = VariableType.String, Initial = "" });
+            scheme.Settings.ClearVariablesOnStop = false;
             var engine = Engine(scheme, baseDirectory: dir);
 
             await engine.RunAsync(Ct, maxRounds: 1);
@@ -724,6 +726,7 @@ public sealed class AutomationEngineTests
                     OutputVariable = "second", CountVariable = "total" }));
             scheme.Variables.Add(new VariableDefinition { Name = "username", Type = VariableType.String, Initial = "keep" });
             scheme.Variables.Add(new VariableDefinition { Name = "total", Type = VariableType.Int, Initial = 0 });
+            scheme.Settings.ClearVariablesOnStop = false;
             var engine = Engine(scheme, baseDirectory: dir);
             var logs = new List<EngineLogEntry>();
             engine.Log += (_, e) => logs.Add(e);
