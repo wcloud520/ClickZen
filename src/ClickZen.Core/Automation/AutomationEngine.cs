@@ -222,6 +222,10 @@ public sealed class AutomationEngine
                 ctx.LastScore = preScore;
                 if (!EvalGroup(rule.When, ctx))
                 {
+                    if (task.SequentialBlock)
+                    {
+                        break;
+                    }
                     continue;
                 }
 
