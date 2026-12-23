@@ -477,13 +477,13 @@ public sealed class AutomationEngine
     }
 
     private static string Describe(Condition c) =>
-        !string.IsNullOrWhiteSpace(c.Label) ? $"\"{c.Label}\" " : c switch
+        !string.IsNullOrWhiteSpace(c.Label) ? $"\"{c.Label}\"" : c switch
         {
-            ImageCondition ic => $"image(\"{ic.TemplateId}\", expectFound={ic.ExpectFound}) ",
-            ColorCondition cc => $"color({cc.Color}, expectMatch={cc.ExpectMatch}) ",
-            ExpressionCondition ec => $"expression({ec.Expression}) ",
-            ElapsedCondition el => $"elapsed(>={el.AtLeastMs}ms, since={el.Since}) ",
-            _ => $"{c.GetType().Name} ",
+            ImageCondition ic => $"image(\"{ic.TemplateId}\", expectFound={ic.ExpectFound})",
+            ColorCondition cc => $"color({cc.Color}, expectMatch={cc.ExpectMatch})",
+            ExpressionCondition ec => $"expression({ec.Expression})",
+            ElapsedCondition el => $"elapsed(>={el.AtLeastMs}ms, since={el.Since})",
+            _ => c.GetType().Name,
         };
 
     private bool EvalCondition(Condition c, EvalContext ctx) => c switch
