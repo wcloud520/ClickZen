@@ -113,6 +113,8 @@ public sealed class AutomationTask
     public int Priority { get; set; }
     /// <summary>Stop considering this task after it ran this many times (0 = unlimited).</summary>
     public int RunLimit { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool SequentialBlock { get; set; }
     /// <summary>Gate evaluated before the rules; empty = always.</summary>
     public ConditionGroup Precondition { get; set; } = new();
     public List<Rule> Rules { get; set; } = [];
