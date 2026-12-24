@@ -170,7 +170,6 @@ Editor_Act_Text	输入文本	Type text
 Editor_Act_Wait	等待	Wait
 Editor_Act_PlayRecording	播放录制	Play recording
 Editor_Act_SetVariable	设置变量	Set variable
-Editor_Act_CsvRead	读取 CSV	Read CSV
 Editor_Act_AdbShell	ADB 命令	ADB shell
 Editor_Act_Log	写日志	Log
 Editor_Act_Stop	停止	Stop
@@ -202,14 +201,6 @@ Editor_Loops	循环次数	Loops
 Editor_Variable	变量	Variable
 Editor_VariablePlaceholder	变量名	Variable name
 Editor_ValueExpression	新值（表达式）	New value (expression)
-Editor_CsvPath	CSV 文件路径	CSV file path
-Editor_CsvPathHint	相对路径以方案文件所在目录为基准；也可填绝对路径。	Relative paths are resolved against the scheme file's directory; absolute paths are also accepted.
-Editor_CsvRow	数据行号（从 1 开始）	Data row (1-based)
-Editor_CsvHasHeader	首行是表头	First row is a header
-Editor_CsvColumn	列名或列号	Column name or number
-Editor_CsvColumnHint	有表头时可按列名（不区分大小写）查找，也可填从 1 开始的列号；留空时只写入行数变量。	With a header, match a column name (case-insensitive) or use a 1-based index; leave empty to only write the row count.
-Editor_CsvOutputVariable	单元格保存到变量	Save cell to variable
-Editor_CsvCountVariable	数据行数保存到变量	Save row count to variable
 Editor_Command	命令	Command
 Editor_AsRoot	以 su 执行	Run as root (su)
 Editor_OutputVariable	输出保存到变量	Save output to variable
@@ -230,7 +221,6 @@ Editor_Sum_Wait	{0} ms	{0} ms
 Editor_Sum_WaitRange	{0}–{1} ms	{0}–{1} ms
 Editor_Sum_PlayRecording	{0}，{1}×，{2} 次	{0}, {1}×, {2} loops
 Editor_Sum_SetVariable	{0} = {1}	{0} = {1}
-Editor_Sum_CsvRead	{0} · {1} 第 {2} 行	{0} · {1} row {2}
 Editor_Sum_AdbShell	{0}	{0}
 Editor_Sum_AdbShellRoot	su: {0}	su: {0}
 Editor_Sum_Log	{0}	{0}

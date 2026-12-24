@@ -11,7 +11,7 @@ internal static class ActionEditors
     private static readonly ActionKind[][] MenuGroups =
     [
         [ActionKind.Tap, ActionKind.LongPress, ActionKind.Swipe, ActionKind.Key, ActionKind.Text],
-        [ActionKind.Wait, ActionKind.PlayRecording, ActionKind.SetVariable, ActionKind.CsvRead, ActionKind.AdbShell, ActionKind.Log, ActionKind.Stop],
+        [ActionKind.Wait, ActionKind.PlayRecording, ActionKind.SetVariable, ActionKind.AdbShell, ActionKind.Log, ActionKind.Stop],
     ];
 
     /// <summary>An editable action list with an "Add action" menu at the bottom.</summary>
@@ -178,33 +178,6 @@ internal static class ActionEditors
                 panel.Children.Add(ExpressionFields.Expression(ctx, loc["Editor_ValueExpression"], sv.Expression, v => sv.Expression = v, touch));
                 panel.Children.Add(Ui.Hint(loc["Editor_ExpressionHint"]));
                 break;
-
-            case CsvReadAction csv:
-            {
-                var vars = ctx.Scheme?.Variables.Select(v => v.Name).Where(n => n.Length > 0) ?? [];
-                panel.Children.Add(ExpressionFields.Interpolated(ctx, loc["Editor_CsvPath"], csv.Path, v => csv.Path = v, touch));
-                panel.Children.Add(Ui.Hint(loc["Editor_CsvPathHint"]));
-                var hasHeader = Ui.Check(loc["Editor_CsvHasHeader"], csv.HasHeader, v => csv.HasHeader = v, touch);
-                hasHeader.VerticalAlignment = VerticalAlignment.Bottom;
-                panel.Children.Add(Ui.Columns("*,*",
-                    ExpressionFields.Expression(ctx, loc["Editor_CsvRow"], csv.Row, v => csv.Row = v, touch),
-                    hasHeader));
-                panel.Children.Add(ExpressionFields.Interpolated(ctx, loc["Editor_CsvColumn"], csv.Column, v => csv.Column = v, touch));
-                panel.Children.Add(Ui.Hint(loc["Editor_CsvColumnHint"]));
-                panel.Children.Add(Ui.EditableCombo(loc["Editor_CsvOutputVariable"], vars,
-                    csv.OutputVariable, loc["Editor_OutputVariablePlaceholder"], v =>
-                    {
-                        csv.OutputVariable = v;
-                        touch();
-                    }));
-                panel.Children.Add(Ui.EditableCombo(loc["Editor_CsvCountVariable"], vars,
-                    csv.CountVariable ?? "", loc["Editor_OutputVariablePlaceholder"], v =>
-                    {
-                        csv.CountVariable = string.IsNullOrWhiteSpace(v) ? null : v;
-                        touch();
-                    }));
-                break;
-            }
 
             case AdbShellAction sh:
                 panel.Children.Add(ExpressionFields.Interpolated(ctx, loc["Editor_Command"], sh.Command, v => sh.Command = v, touch));

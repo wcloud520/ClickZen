@@ -28,9 +28,6 @@ public sealed class EngineEnvironment
     /// <summary>Resolves <see cref="PlayRecordingAction.Recording"/> to a document.</summary>
     public Func<string, RecordingDocument?>? ResolveRecording { get; init; }
 
-    /// <summary>Directory of the scheme file; base for relative paths such as <see cref="CsvReadAction.Path"/>.</summary>
-    public string? BaseDirectory { get; init; }
-
     /// <summary>Store shared by all devices (global-scope variables). Null = private.</summary>
     public VariableStore? GlobalVariables { get; init; }
 

@@ -4,7 +4,6 @@ using ClickZen.Core.Input;
 using ClickZen.Core.Recording;
 using ClickZen.Core.Tests.Fakes;
 using ClickZen.Core.Variables;
-using Microsoft.Extensions.Logging;
 
 namespace ClickZen.Core.Tests.Automation;
 
@@ -32,8 +31,7 @@ public sealed class AutomationEngineTests
         Tasks = tasks.ToList(),
     };
 
-    private AutomationEngine Engine(Scheme s, VariableStore? globals = null, Func<string, RecordingDocument?>? recordings = null,
-        string? baseDirectory = null) =>
+    private AutomationEngine Engine(Scheme s, VariableStore? globals = null, Func<string, RecordingDocument?>? recordings = null) =>
         new(s, new EngineEnvironment
         {
             Frames = _frames,
@@ -44,7 +42,6 @@ public sealed class AutomationEngineTests
             Random = new Random(1),
             GlobalVariables = globals,
             ResolveRecording = recordings,
-            BaseDirectory = baseDirectory,
         });
 
     private static AutomationTask Task(string name, ConditionGroup when, params AutomationAction[] then) =>
@@ -647,101 +644,5 @@ public sealed class AutomationEngineTests
         Assert.Contains(logs, e => e.Message.Contains("t: precondition [All] = True"));
         Assert.Contains(logs, e => e.Message.Contains("t / r [All] = False"));
         Assert.Contains(logs, e => e.Message.Contains("condition expression(false) = False"));
-    }
-
-    [Fact]
-    public async Task Csv_read_action_loads_account_variables_from_relative_path()
-    {
-        var dir = Path.Combine(Path.GetTempPath(), "cz-csv-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(dir);
-        try
-        {
-            await File.WriteAllTextAsync(Path.Combine(dir, "accounts.csv"),
-                "username,password,game_region\nalice,pa\"ss,NA\nbob,secret,EU\n", Ct);
-            var scheme = NewScheme(Task("t", Always, loopWait: false,
-                new CsvReadAction { Path = "accounts.csv", Row = "account_index", Column = "username", OutputVariable = "username", CountVariable = "account_total" },
-                new CsvReadAction { Path = "accounts.csv", Row = "account_index", Column = "password", OutputVariable = "password" },
-                new CsvReadAction { Path = "accounts.csv", Row = "account_index", Column = "game_region", OutputVariable = "game_region" },
-                new TextAction { Text = "{username}|{password}|{game_region}|{account_total}" }));
-            scheme.Variables.Add(new VariableDefinition { Name = "account_index", Type = VariableType.Int, Initial = 2 });
-            scheme.Variables.Add(new VariableDefinition { Name = "account_total", Type = VariableType.Int, Initial = 0 });
-            scheme.Variables.Add(new VariableDefinition { Name = "username", Type = VariableType.String, Initial = "" });
-            scheme.Variables.Add(new VariableDefinition { Name = "password", Type = VariableType.String, Initial = "" });
-            scheme.Variables.Add(new VariableDefinition { Name = "game_region", Type = VariableType.String, Initial = "" });
-            scheme.Settings.ClearVariablesOnStop = false;
-            var engine = Engine(scheme, baseDirectory: dir);
-            var logs = new List<EngineLogEntry>();
-            engine.Log += (_, e) => logs.Add(e);
-
-            await engine.RunAsync(Ct, maxRounds: 1);
-
-            Assert.Equal("bob", engine.Variables.Get("username").AsString);
-            Assert.Equal("secret", engine.Variables.Get("password").AsString);
-            Assert.Equal("EU", engine.Variables.Get("game_region").AsString);
-            Assert.Equal(2, engine.Variables.Get("account_total").AsInt);
-            Assert.Equal("bob|secret|EU|2", Assert.Single(_input.Calls).Text);
-            Assert.DoesNotContain(logs, e => e.Message.Contains("secret", StringComparison.Ordinal));
-        }
-        finally
-        {
-            Directory.Delete(dir, recursive: true);
-        }
-    }
-
-    [Fact]
-    public async Task Csv_read_action_supports_numeric_columns_without_header()
-    {
-        var dir = Path.Combine(Path.GetTempPath(), "cz-csv-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(dir);
-        try
-        {
-            await File.WriteAllTextAsync(Path.Combine(dir, "accounts.csv"), "alice,pa,NA\nbob,secret,EU\n", Ct);
-            var scheme = NewScheme(Task("t", Always, loopWait: false,
-                new CsvReadAction { Path = "accounts.csv", HasHeader = false, Row = "2", Column = "2", OutputVariable = "password" }));
-            scheme.Variables.Add(new VariableDefinition { Name = "password", Type = VariableType.String, Initial = "" });
-            scheme.Settings.ClearVariablesOnStop = false;
-            var engine = Engine(scheme, baseDirectory: dir);
-
-            await engine.RunAsync(Ct, maxRounds: 1);
-
-            Assert.Equal("secret", engine.Variables.Get("password").AsString);
-        }
-        finally
-        {
-            Directory.Delete(dir, recursive: true);
-        }
-    }
-
-    [Fact]
-    public async Task Csv_read_action_warns_and_keeps_variables_on_failure()
-    {
-        var dir = Path.Combine(Path.GetTempPath(), "cz-csv-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(dir);
-        try
-        {
-            await File.WriteAllTextAsync(Path.Combine(dir, "data.csv"), "a,b\n", Ct);
-            var scheme = NewScheme(Task("t", Always, loopWait: false,
-                new CsvReadAction { Path = "missing.csv", Row = "1", Column = "username", OutputVariable = "username" },
-                new CsvReadAction { Path = "data.csv", HasHeader = false, Row = "2", Column = "2",
-                    OutputVariable = "second", CountVariable = "total" }));
-            scheme.Variables.Add(new VariableDefinition { Name = "username", Type = VariableType.String, Initial = "keep" });
-            scheme.Variables.Add(new VariableDefinition { Name = "total", Type = VariableType.Int, Initial = 0 });
-            scheme.Settings.ClearVariablesOnStop = false;
-            var engine = Engine(scheme, baseDirectory: dir);
-            var logs = new List<EngineLogEntry>();
-            engine.Log += (_, e) => logs.Add(e);
-
-            await engine.RunAsync(Ct, maxRounds: 1);
-
-            Assert.Equal("keep", engine.Variables.Get("username").AsString);
-            Assert.False(engine.Variables.Contains("second"));
-            Assert.Equal(1, engine.Variables.Get("total").AsInt);
-            Assert.Contains(logs, e => e.Level == LogLevel.Warning && e.Message.Contains("CSV read failed"));
-            Assert.Contains(logs, e => e.Level == LogLevel.Warning && e.Message.Contains("row 2 out of range"));
-        }
-        finally
-        {
-            Directory.Delete(dir, recursive: true);
-        }
     }
 }

@@ -12,7 +12,6 @@ namespace ClickZen.Core.Automation;
 [JsonDerivedType(typeof(WaitAction), "wait")]
 [JsonDerivedType(typeof(PlayRecordingAction), "playRecording")]
 [JsonDerivedType(typeof(SetVariableAction), "setVariable")]
-[JsonDerivedType(typeof(CsvReadAction), "csvRead")]
 [JsonDerivedType(typeof(AdbShellAction), "adbShell")]
 [JsonDerivedType(typeof(LogAction), "log")]
 [JsonDerivedType(typeof(StopAction), "stop")]
@@ -96,27 +95,6 @@ public sealed class SetVariableAction : AutomationAction
     public string Variable { get; set; } = "";
     /// <summary>Expression whose result is assigned, e.g. <c>count + 1</c>.</summary>
     public string Expression { get; set; } = "0";
-}
-
-/// <summary>
-/// Reads one cell from a CSV file on the host (PC) and writes it to a variable.
-/// Supports <c>{expr}</c> interpolation in <see cref="Path"/> and <see cref="Column"/>,
-/// and evaluates <see cref="Row"/> as an expression (1-based data row).
-/// </summary>
-public sealed class CsvReadAction : AutomationAction
-{
-    /// <summary>CSV path; absolute or relative to the scheme file's directory.</summary>
-    public string Path { get; set; } = "accounts.csv";
-    /// <summary>1-based data row number (header excluded when <see cref="HasHeader"/> is true); expression.</summary>
-    public string Row { get; set; } = "1";
-    /// <summary>Whether the first line contains column names.</summary>
-    public bool HasHeader { get; set; } = true;
-    /// <summary>Column name when <see cref="HasHeader"/> is true, otherwise a 1-based column index; empty to only write <see cref="CountVariable"/>.</summary>
-    public string Column { get; set; } = "";
-    /// <summary>Variable receiving the cell value (written as a string, respecting declared variable types).</summary>
-    public string OutputVariable { get; set; } = "";
-    /// <summary>Optional variable receiving the number of data rows (header excluded).</summary>
-    public string? CountVariable { get; set; }
 }
 
 public sealed class AdbShellAction : AutomationAction

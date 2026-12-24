@@ -757,10 +757,6 @@ public sealed class AutomationEngine
                 break;
             }
 
-            case CsvReadAction csv:
-                ExecuteCsvRead(csv, ctx);
-                break;
-
             case AdbShellAction sh:
             {
                 if (_env.Shell is null)
@@ -796,116 +792,6 @@ public sealed class AutomationEngine
                 break;
         }
     }
-
-    private void ExecuteCsvRead(CsvReadAction a, EvalContext ctx)
-    {
-        var path = Interpolate(a.Path, ctx);
-        if (string.IsNullOrWhiteSpace(path))
-        {
-            Emit(LogLevel.Warning, "CSV read: path is empty", ctx.Task.Id);
-            return;
-        }
-
-        if (!Path.IsPathRooted(path) && _env.BaseDirectory is { } baseDir)
-        {
-            path = Path.Combine(baseDir, path);
-        }
-
-        IReadOnlyList<IReadOnlyList<string>> rows;
-        try
-        {
-            rows = CsvTable.Load(path);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
-        {
-            Emit(LogLevel.Warning, $"CSV read failed for \"{path}\": {ex.Message}", ctx.Task.Id);
-            return;
-        }
-
-        var headerOffset = a.HasHeader ? 1 : 0;
-        var dataCount = Math.Max(0, rows.Count - headerOffset);
-        if (!string.IsNullOrWhiteSpace(a.CountVariable))
-        {
-            Variables.Set(a.CountVariable, VariableValue.FromInt(dataCount), VariableChangeSource.Engine);
-            Emit(LogLevel.Debug, $"  {a.CountVariable} = {dataCount}", ctx.Task.Id);
-        }
-
-        if (string.IsNullOrWhiteSpace(a.OutputVariable) && string.IsNullOrWhiteSpace(a.Column))
-        {
-            return;
-        }
-
-        var rowValue = EvalExpression(a.Row, ctx, ctx.Task.Id);
-        if (rowValue is null)
-        {
-            return;
-        }
-
-        var rowLong = rowValue.Value.AsInt;
-        if (rowLong < 1 || rowLong > dataCount)
-        {
-            Emit(LogLevel.Warning, $"CSV read: row {rowLong} out of range (1..{dataCount}) in \"{path}\"", ctx.Task.Id);
-            return;
-        }
-
-        var rowNo = (int)rowLong;
-        var row = rows[headerOffset + rowNo - 1];
-        var colText = Interpolate(a.Column, ctx);
-        int colIndex;
-        if (a.HasHeader && !string.IsNullOrWhiteSpace(colText)
-            && !int.TryParse(colText, NumberStyles.Integer, CultureInfo.InvariantCulture, out _))
-        {
-            var header = rows[0];
-            colIndex = -1;
-            for (var c = 0; c < header.Count; c++)
-            {
-                if (string.Equals(header[c].Trim(), colText.Trim(), StringComparison.OrdinalIgnoreCase))
-                {
-                    colIndex = c;
-                    break;
-                }
-            }
-
-            if (colIndex < 0)
-            {
-                Emit(LogLevel.Warning, $"CSV read: column \"{colText}\" not found in \"{path}\"", ctx.Task.Id);
-                return;
-            }
-        }
-        else
-        {
-            if (!int.TryParse(colText, NumberStyles.Integer, CultureInfo.InvariantCulture, out var colNo) || colNo < 1)
-            {
-                Emit(LogLevel.Warning, $"CSV read: invalid column \"{colText}\" in \"{path}\"", ctx.Task.Id);
-                return;
-            }
-
-            colIndex = colNo - 1;
-        }
-
-        if (colIndex >= row.Count)
-        {
-            Emit(LogLevel.Warning, $"CSV read: column {colIndex + 1} out of range in row {rowNo} of \"{path}\"", ctx.Task.Id);
-            return;
-        }
-
-        if (string.IsNullOrWhiteSpace(a.OutputVariable))
-        {
-            return;
-        }
-
-        var value = row[colIndex];
-        Variables.Set(a.OutputVariable, VariableValue.FromString(value), VariableChangeSource.Engine);
-        Emit(LogLevel.Debug, $"  {a.OutputVariable} = {MaskIfSecret(a.OutputVariable, value)}", ctx.Task.Id);
-    }
-
-    private static string MaskIfSecret(string name, string value) =>
-        name.Contains("pass", StringComparison.OrdinalIgnoreCase)
-        || name.Contains("pwd", StringComparison.OrdinalIgnoreCase)
-        || name.Contains("token", StringComparison.OrdinalIgnoreCase)
-        || name.Contains("secret", StringComparison.OrdinalIgnoreCase)
-            ? $"*** ({value.Length} chars)"
-            : value;
 
     private void MarkTouched(EvalContext ctx)
     {

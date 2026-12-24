@@ -166,12 +166,6 @@ public static class SchemePackage
                         case SetVariableAction sv when !Variables.Expression.TryParse(sv.Expression, out _, out var err):
                             issues.Add(new SchemeIssue(task.Id, $"Task '{task.Name}': invalid expression \"{sv.Expression}\": {err}"));
                             break;
-                        case CsvReadAction csv when string.IsNullOrWhiteSpace(csv.Path):
-                            issues.Add(new SchemeIssue(task.Id, $"Task '{task.Name}': a Read CSV action has no file path."));
-                            break;
-                        case CsvReadAction csv when !Variables.Expression.TryParse(csv.Row, out _, out var csvErr):
-                            issues.Add(new SchemeIssue(task.Id, $"Task '{task.Name}': invalid CSV row \"{csv.Row}\": {csvErr}"));
-                            break;
                         case PlayRecordingAction pr when embeddedRecordings is not null && !embeddedRecordings.Contains(pr.Recording)
                                                          && !pr.Recording.EndsWith(RecordingDocument.FileExtension, StringComparison.OrdinalIgnoreCase):
                             issues.Add(new SchemeIssue(task.Id, $"Task '{task.Name}' plays recording '{pr.Recording}', which is not in the scheme."));

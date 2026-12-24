@@ -741,7 +741,6 @@ public sealed partial class AutomationService : ObservableObject, IDisposable
             DpScale = entry.Info.DpScale,
             Shell = entry.AdbSerial is { } shellSerial ? new AdbDeviceShell(_hub.Adb, shellSerial) : null,
             ResolveRecording = id => ResolveRecording(id, recordings, baseDir),
-            BaseDirectory = baseDir,
             GlobalVariables = GlobalVariables,
             Logger = _loggers.CreateLogger("ClickZen.Automation"),
             DeviceLabel = label,
