@@ -10,6 +10,7 @@
   <data name="Nav_Recording" xml:space="preserve"><value>Recording</value></data>
   <data name="Nav_Automation" xml:space="preserve"><value>Automation</value></data>
   <data name="Nav_Variables" xml:space="preserve"><value>Variables</value></data>
+  <data name="Nav_Services" xml:space="preserve"><value>Services</value></data>
   <data name="Nav_Logs" xml:space="preserve"><value>Logs</value></data>
   <data name="Nav_Settings" xml:space="preserve"><value>Settings</value></data>
   <data name="Status_EngineIdle" xml:space="preserve"><value>Automation: idle</value></data>
@@ -27,6 +28,8 @@
   <data name="Page_Automation_Description.Text" xml:space="preserve"><value>Image-recognition and variable driven automation schemes.</value></data>
   <data name="Page_Variables_Title.Text" xml:space="preserve"><value>Variables</value></data>
   <data name="Page_Variables_Description.Text" xml:space="preserve"><value>Inspect runtime variables and configure the network sync service.</value></data>
+  <data name="Page_Services_Title.Text" xml:space="preserve"><value>Services</value></data>
+  <data name="Page_Services_Description.Text" xml:space="preserve"><value>Manage sync client scripts and run them with one click, starting the variable sync service automatically.</value></data>
   <data name="Page_Logs_Title.Text" xml:space="preserve"><value>Logs</value></data>
   <data name="Page_Logs_Description.Text" xml:space="preserve"><value>Runtime log and ADB terminal.</value></data>
   <data name="Page_Settings_Title.Text" xml:space="preserve"><value>Settings</value></data>
@@ -686,6 +689,57 @@
   <data name="Ai_NoCalls.Text" xml:space="preserve"><value>No AI calls yet. Every tool call shows up here once a client is connected.</value></data>
   <data name="Ai_CallLine" xml:space="preserve"><value>{0}  {1}  {2}  ·  {3} ms</value></data>
   <data name="Ai_DocsLink.Content" xml:space="preserve"><value>MCP documentation (tools and examples)</value></data>
+  <data name="﻿# key" xml:space="preserve"><value>en-US</value></data>
+  <data name="Svc_ScriptsHeader.Text" xml:space="preserve"><value>Scripts</value></data>
+  <data name="Svc_Add.ToolTipService.ToolTip" xml:space="preserve"><value>Add a script file</value></data>
+  <data name="Svc_AddText.Text" xml:space="preserve"><value>Add script</value></data>
+  <data name="Svc_OpenFolder.ToolTipService.ToolTip" xml:space="preserve"><value>Open the folder with the script configuration</value></data>
+  <data name="Svc_Run.ToolTipService.ToolTip" xml:space="preserve"><value>Run (starts the variable sync service first)</value></data>
+  <data name="Svc_Stop.ToolTipService.ToolTip" xml:space="preserve"><value>Stop</value></data>
+  <data name="Svc_More.ToolTipService.ToolTip" xml:space="preserve"><value>More</value></data>
+  <data name="Svc_Empty.Text" xml:space="preserve"><value>No scripts yet. Click "Add script" to pick a sync client such as clickzen_accounts.py, then click Run.</value></data>
+  <data name="Svc_ClearOutput.ToolTipService.ToolTip" xml:space="preserve"><value>Clear output</value></data>
+  <data name="Svc_OutputHeader" xml:space="preserve"><value>Script output</value></data>
+  <data name="Svc_OutputFor" xml:space="preserve"><value>Output of {0}</value></data>
+  <data name="Svc_SyncCard.Header" xml:space="preserve"><value>Variable sync service</value></data>
+  <data name="Svc_SyncCard.Description" xml:space="preserve"><value>Scripts read, write and subscribe to variables over TCP</value></data>
+  <data name="Svc_PortCard.Header" xml:space="preserve"><value>Port</value></data>
+  <data name="Svc_TokenCard.Header" xml:space="preserve"><value>Access token</value></data>
+  <data name="Svc_CopyToken.ToolTipService.ToolTip" xml:space="preserve"><value>Copy token</value></data>
+  <data name="Svc_AddressCard.Header" xml:space="preserve"><value>Addresses of this PC</value></data>
+  <data name="Svc_ProtocolLink.Content" xml:space="preserve"><value>Variable sync protocol documentation</value></data>
+  <data name="Svc_Hint.Text" xml:space="preserve"><value>With "Start sync service first" enabled, clicking Run starts both the sync service and the script; the choice is saved so the service starts with ClickZen next time. Scripts can read CLICKZEN_SYNC_HOST / PORT / TOKEN from environment variables.</value></data>
+  <data name="Svc_SyncRunning" xml:space="preserve"><value>Listening on port {0}, {1} client(s) connected</value></data>
+  <data name="Svc_SyncStopped" xml:space="preserve"><value>The service is not running</value></data>
+  <data name="Svc_SyncFailed" xml:space="preserve"><value>Could not start: {0}</value></data>
+  <data name="Svc_NoToken" xml:space="preserve"><value>No token (authentication disabled)</value></data>
+  <data name="Svc_NoAddresses" xml:space="preserve"><value>No network address available</value></data>
+  <data name="Svc_TokenCopied" xml:space="preserve"><value>Token copied to the clipboard.</value></data>
+  <data name="Svc_StateStopped" xml:space="preserve"><value>Stopped</value></data>
+  <data name="Svc_StateStarting" xml:space="preserve"><value>Starting</value></data>
+  <data name="Svc_StateRunning" xml:space="preserve"><value>Running</value></data>
+  <data name="Svc_StateStopping" xml:space="preserve"><value>Stopping</value></data>
+  <data name="Svc_StateFailed" xml:space="preserve"><value>Failed</value></data>
+  <data name="Svc_StateFailedCode" xml:space="preserve"><value>Exit code {0}</value></data>
+  <data name="Svc_Stopped" xml:space="preserve"><value>Stopped by user</value></data>
+  <data name="Svc_Exited" xml:space="preserve"><value>Process exited (code 0)</value></data>
+  <data name="Svc_ExitedFailed" xml:space="preserve"><value>Process exited with an error</value></data>
+  <data name="Svc_MissingFile" xml:space="preserve"><value>The script file does not exist; pick it again in "Edit".</value></data>
+  <data name="Svc_StartFailed" xml:space="preserve"><value>Could not start the process</value></data>
+  <data name="Svc_StartFailedDetail" xml:space="preserve"><value>Could not start: {0}</value></data>
+  <data name="Svc_AddTitle" xml:space="preserve"><value>Add script</value></data>
+  <data name="Svc_EditTitle" xml:space="preserve"><value>Edit script</value></data>
+  <data name="Svc_FieldName" xml:space="preserve"><value>Name</value></data>
+  <data name="Svc_FieldCommand" xml:space="preserve"><value>Command / interpreter</value></data>
+  <data name="Svc_FieldPath" xml:space="preserve"><value>Script file</value></data>
+  <data name="Svc_FieldArgs" xml:space="preserve"><value>Extra arguments</value></data>
+  <data name="Svc_FieldDir" xml:space="preserve"><value>Working directory (empty = script folder)</value></data>
+  <data name="Svc_EnsureSync" xml:space="preserve"><value>Start the variable sync service before running</value></data>
+  <data name="Svc_Browse" xml:space="preserve"><value>Browse…</value></data>
+  <data name="Svc_Edit" xml:space="preserve"><value>Edit</value></data>
+  <data name="Svc_Remove" xml:space="preserve"><value>Remove</value></data>
+  <data name="Svc_RemoveTitle" xml:space="preserve"><value>Remove script</value></data>
+  <data name="Svc_RemoveConfirm" xml:space="preserve"><value>Remove "{0}"? Only the configuration is removed; the file is kept.</value></data>
   <data name="Settings_Group_Appearance" xml:space="preserve"><value>Appearance</value></data>
   <data name="Settings_Group_Devices" xml:space="preserve"><value>Device defaults</value></data>
   <data name="Settings_Group_Mirror" xml:space="preserve"><value>Mirror</value></data>

@@ -1,0 +1,161 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="ClickZen.App.Views.ServicesPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:svc="using:ClickZen.App.Services"
+    xmlns:ctk="using:CommunityToolkit.WinUI.Controls">
+
+    <Grid Padding="{StaticResource PagePadding}" RowSpacing="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="340" />
+        </Grid.ColumnDefinitions>
+
+        <StackPanel Grid.ColumnSpan="2" Spacing="4">
+            <TextBlock x:Uid="Page_Services_Title" Style="{StaticResource TitleTextBlockStyle}" />
+            <TextBlock x:Uid="Page_Services_Description" Style="{StaticResource SecondaryCaptionTextBlockStyle}" />
+        </StackPanel>
+
+        <!-- Script list and output -->
+        <Grid Grid.Row="1" RowSpacing="8">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" MinHeight="140" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" MinHeight="120" />
+            </Grid.RowDefinitions>
+
+            <Grid ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Uid="Svc_ScriptsHeader" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
+                <Button Grid.Column="1" x:Uid="Svc_Add" Click="OnAddClick" Style="{StaticResource AccentButtonStyle}">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon Glyph="&#xE710;" FontSize="14" />
+                        <TextBlock x:Uid="Svc_AddText" />
+                    </StackPanel>
+                </Button>
+                <Button Grid.Column="2" x:Uid="Svc_OpenFolder" Click="OnOpenFolderClick" Padding="8,6">
+                    <FontIcon Glyph="&#xE838;" FontSize="14" />
+                </Button>
+            </Grid>
+
+            <Border Grid.Row="1" Style="{StaticResource CardBorderStyle}" Padding="0">
+                <Grid>
+                    <ListView x:Name="ScriptList" ItemsSource="{x:Bind ViewModel.Scripts}" SelectionMode="Single"
+                              SelectedItem="{x:Bind ViewModel.Selected, Mode=TwoWay}">
+                        <ListView.ItemContainerStyle>
+                            <Style TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
+                                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                <Setter Property="Padding" Value="12,6" />
+                            </Style>
+                        </ListView.ItemContainerStyle>
+                        <ListView.ItemTemplate>
+                            <DataTemplate x:DataType="svc:ScriptItem">
+                                <Grid ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel VerticalAlignment="Center" Spacing="2">
+                                        <TextBlock Text="{x:Bind Name}" Style="{StaticResource BodyStrongTextBlockStyle}" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{x:Bind CommandLine, Mode=OneWay}" Style="{StaticResource SecondaryCaptionTextBlockStyle}"
+                                                   FontFamily="{StaticResource MonoFontFamily}" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                    <TextBlock Grid.Column="1" Text="{x:Bind StatusText, Mode=OneWay}" VerticalAlignment="Center" MinWidth="88"
+                                               Style="{StaticResource SecondaryCaptionTextBlockStyle}" />
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                        <Button x:Uid="Svc_Run" Tag="{x:Bind}" Click="OnRunClick" Padding="8,4"
+                                                IsEnabled="{x:Bind CanStart, Mode=OneWay}">
+                                            <FontIcon Glyph="&#xE768;" FontSize="14" />
+                                        </Button>
+                                        <Button x:Uid="Svc_Stop" Tag="{x:Bind}" Click="OnStopClick" Padding="8,4"
+                                                IsEnabled="{x:Bind IsRunning, Mode=OneWay}">
+                                            <FontIcon Glyph="&#xE71A;" FontSize="14" />
+                                        </Button>
+                                    </StackPanel>
+                                    <Button Grid.Column="3" x:Uid="Svc_More" Padding="6" VerticalAlignment="Center"
+                                            Tag="{x:Bind}" Click="OnScriptMenuClick">
+                                        <FontIcon Glyph="&#xE712;" FontSize="14" />
+                                    </Button>
+                                </Grid>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+                    <TextBlock x:Name="EmptyText" x:Uid="Svc_Empty" Style="{StaticResource SecondaryCaptionTextBlockStyle}"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"
+                               MaxWidth="360" Visibility="Collapsed" />
+                </Grid>
+            </Border>
+
+            <Grid Grid.Row="2" ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="OutputHeader" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
+                <Button Grid.Column="1" x:Uid="Svc_ClearOutput" Click="OnClearOutputClick" Padding="8,4">
+                    <FontIcon Glyph="&#xE74D;" FontSize="14" />
+                </Button>
+            </Grid>
+
+            <Border Grid.Row="3" Style="{StaticResource CardBorderStyle}" Padding="0">
+                <ListView x:Name="OutputList" ItemsSource="{x:Bind ViewModel.Output, Mode=OneWay}"
+                          ScrollViewer.HorizontalScrollMode="Auto" ScrollViewer.HorizontalScrollBarVisibility="Auto">
+                    <ListView.ItemContainerStyle>
+                        <Style TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
+                            <Setter Property="MinHeight" Value="22" />
+                            <Setter Property="Padding" Value="12,1" />
+                        </Style>
+                    </ListView.ItemContainerStyle>
+                    <ListView.ItemTemplate>
+                        <DataTemplate x:DataType="x:String">
+                            <TextBlock Text="{x:Bind}" FontFamily="{StaticResource MonoFontFamily}" FontSize="12"
+                                       IsTextSelectionEnabled="True" TextWrapping="NoWrap" />
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+            </Border>
+        </Grid>
+
+        <!-- Variable sync service -->
+        <ScrollViewer Grid.Row="1" Grid.Column="1" VerticalScrollBarVisibility="Auto">
+            <StackPanel Spacing="8">
+                <ctk:SettingsCard x:Uid="Svc_SyncCard">
+                    <ToggleSwitch x:Name="SyncToggle" Toggled="OnSyncToggled" />
+                </ctk:SettingsCard>
+                <TextBlock x:Name="SyncStatusText" Style="{StaticResource SecondaryCaptionTextBlockStyle}" TextWrapping="Wrap" Margin="16,0,16,4" />
+                <ctk:SettingsCard x:Uid="Svc_PortCard">
+                    <ctk:SettingsCard.Description>
+                        <TextBlock x:Name="SyncPortText" FontFamily="{StaticResource MonoFontFamily}" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                    </ctk:SettingsCard.Description>
+                </ctk:SettingsCard>
+                <ctk:SettingsCard x:Uid="Svc_TokenCard">
+                    <ctk:SettingsCard.Description>
+                        <TextBlock x:Name="SyncTokenText" FontFamily="{StaticResource MonoFontFamily}" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                    </ctk:SettingsCard.Description>
+                    <Button x:Uid="Svc_CopyToken" Click="OnCopyTokenClick" Padding="8,6">
+                        <FontIcon Glyph="&#xE8C8;" FontSize="14" />
+                    </Button>
+                </ctk:SettingsCard>
+                <ctk:SettingsCard x:Uid="Svc_AddressCard">
+                    <ctk:SettingsCard.Description>
+                        <TextBlock x:Name="SyncAddressText" FontFamily="{StaticResource MonoFontFamily}" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                    </ctk:SettingsCard.Description>
+                </ctk:SettingsCard>
+                <HyperlinkButton x:Uid="Svc_ProtocolLink" Click="OnProtocolClick" />
+                <TextBlock x:Uid="Svc_Hint" Style="{StaticResource SecondaryCaptionTextBlockStyle}" TextWrapping="Wrap" />
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</Page>

@@ -72,6 +72,7 @@ public partial class App : Application
         sc.AddSingleton<IDeviceTouchCapture, GeteventTouchCapture>();
         sc.AddSingleton(_ => new ClickZen.Core.Variables.VariableStore());
         sc.AddSingleton<VariableSyncService>();
+        sc.AddSingleton<ScriptService>();
         sc.AddSingleton<AutomationService>();
         sc.AddSingleton<McpBackend>();
         sc.AddSingleton<McpService>();
@@ -133,6 +134,7 @@ public partial class App : Application
         _window = new MainWindow(_services);
         _window.Closed += OnMainWindowClosed;
         _window.Activate();
+        _services.GetRequiredService<ScriptService>().Initialize(_window.DispatcherQueue);
 
         var missing = _services.GetRequiredService<BundledTools>().MissingFiles();
         if (missing.Count > 0)
@@ -232,6 +234,7 @@ public partial class App : Application
             recording.StopRecording();
             recording.StopPlayback();
             await _services.GetRequiredService<AutomationService>().StopAsync();
+            await _services.GetRequiredService<ScriptService>().DisposeAsync();
             await _services.GetRequiredService<McpService>().DisposeAsync();
             await _services.GetRequiredService<VariableSyncService>().DisposeAsync();
             await _services.GetRequiredService<DeviceHub>().DisposeAsync();

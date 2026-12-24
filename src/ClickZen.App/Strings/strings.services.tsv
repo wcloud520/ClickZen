@@ -1,0 +1,55 @@
+﻿# key	zh-CN	en-US
+# ---- Services page: script list ----
+Svc_ScriptsHeader.Text	脚本	Scripts
+Svc_Add.ToolTipService.ToolTip	添加一个脚本文件	Add a script file
+Svc_AddText.Text	添加脚本	Add script
+Svc_OpenFolder.ToolTipService.ToolTip	打开脚本配置所在文件夹	Open the folder with the script configuration
+Svc_Run.ToolTipService.ToolTip	运行（会先启动变量同步服务）	Run (starts the variable sync service first)
+Svc_Stop.ToolTipService.ToolTip	停止	Stop
+Svc_More.ToolTipService.ToolTip	更多	More
+Svc_Empty.Text	还没有脚本。点击「添加脚本」选择 clickzen_accounts.py 这类同步客户端脚本，之后点运行即可。	No scripts yet. Click "Add script" to pick a sync client such as clickzen_accounts.py, then click Run.
+Svc_ClearOutput.ToolTipService.ToolTip	清空输出	Clear output
+Svc_OutputHeader	脚本输出	Script output
+Svc_OutputFor	{0} 的输出	Output of {0}
+# ---- Services page: sync service card ----
+Svc_SyncCard.Header	变量同步服务	Variable sync service
+Svc_SyncCard.Description	脚本通过 TCP 读写和订阅变量	Scripts read, write and subscribe to variables over TCP
+Svc_PortCard.Header	端口	Port
+Svc_TokenCard.Header	访问令牌	Access token
+Svc_CopyToken.ToolTipService.ToolTip	复制令牌	Copy token
+Svc_AddressCard.Header	本机地址	Addresses of this PC
+Svc_ProtocolLink.Content	查看变量同步协议文档	Variable sync protocol documentation
+Svc_Hint.Text	启用「运行前启动变量同步服务」后，点击脚本的运行按钮即可同时启动同步服务与脚本；该设置会保存，下次启动 ClickZen 时服务自动开启。脚本可通过环境变量 CLICKZEN_SYNC_HOST / PORT / TOKEN 读取连接信息。	With "Start sync service first" enabled, clicking Run starts both the sync service and the script; the choice is saved so the service starts with ClickZen next time. Scripts can read CLICKZEN_SYNC_HOST / PORT / TOKEN from environment variables.
+Svc_SyncRunning	正在监听端口 {0}，已连接 {1} 个客户端	Listening on port {0}, {1} client(s) connected
+Svc_SyncStopped	服务未运行	The service is not running
+Svc_SyncFailed	启动失败：{0}	Could not start: {0}
+Svc_NoToken	未设置令牌（无需验证）	No token (authentication disabled)
+Svc_NoAddresses	没有可用的网络地址	No network address available
+Svc_TokenCopied	令牌已复制到剪贴板。	Token copied to the clipboard.
+# ---- Script process status and messages ----
+Svc_StateStopped	已停止	Stopped
+Svc_StateStarting	正在启动	Starting
+Svc_StateRunning	运行中	Running
+Svc_StateStopping	正在停止	Stopping
+Svc_StateFailed	启动失败	Failed
+Svc_StateFailedCode	退出码 {0}	Exit code {0}
+Svc_Stopped	已手动停止	Stopped by user
+Svc_Exited	进程已退出（退出码 0）	Process exited (code 0)
+Svc_ExitedFailed	进程异常退出	Process exited with an error
+Svc_MissingFile	脚本文件不存在，请在「编辑」中重新选择。	The script file does not exist; pick it again in "Edit".
+Svc_StartFailed	无法启动进程	Could not start the process
+Svc_StartFailedDetail	启动失败：{0}	Could not start: {0}
+# ---- Add / edit dialog ----
+Svc_AddTitle	添加脚本	Add script
+Svc_EditTitle	编辑脚本	Edit script
+Svc_FieldName	名称	Name
+Svc_FieldCommand	命令 / 解释器	Command / interpreter
+Svc_FieldPath	脚本文件	Script file
+Svc_FieldArgs	附加参数	Extra arguments
+Svc_FieldDir	工作目录（留空为脚本所在目录）	Working directory (empty = script folder)
+Svc_EnsureSync	运行前启动变量同步服务	Start the variable sync service before running
+Svc_Browse	浏览…	Browse…
+Svc_Edit	编辑	Edit
+Svc_Remove	删除	Remove
+Svc_RemoveTitle	删除脚本	Remove script
+Svc_RemoveConfirm	确定删除「{0}」吗？配置会被移除，文件不会删除。	Remove "{0}"? Only the configuration is removed; the file is kept.

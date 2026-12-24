@@ -5,6 +5,7 @@ Nav_Mirror	投屏	Mirror
 Nav_Recording	录制	Recording
 Nav_Automation	自动化	Automation
 Nav_Variables	变量	Variables
+Nav_Services	服务	Services
 Nav_Logs	日志	Logs
 Nav_Settings	设置	Settings
 # ---- Status bar ----
@@ -24,6 +25,8 @@ Page_Automation_Title.Text	自动化	Automation
 Page_Automation_Description.Text	基于图像识别和变量的自动化方案。	Image-recognition and variable driven automation schemes.
 Page_Variables_Title.Text	变量	Variables
 Page_Variables_Description.Text	查看运行时变量，配置网络同步服务。	Inspect runtime variables and configure the network sync service.
+Page_Services_Title.Text	服务	Services
+Page_Services_Description.Text	管理同步客户端脚本，一键运行并自动启动变量同步服务。	Manage sync client scripts and run them with one click, starting the variable sync service automatically.
 Page_Logs_Title.Text	日志	Logs
 Page_Logs_Description.Text	运行日志与 ADB 终端。	Runtime log and ADB terminal.
 Page_Settings_Title.Text	设置	Settings
