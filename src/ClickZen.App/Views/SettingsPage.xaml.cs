@@ -54,6 +54,12 @@ public sealed partial class SettingsPage : Page
             {
                 foreach (var property in value.GetType().GetProperties())
                 {
+                    // Persisted automatically by AutomationService; not a user-facing setting.
+                    if (group.Name == "Automation" && property.Name == nameof(AutomationSettings.LastSchemePath))
+                    {
+                        continue;
+                    }
+
                     AddProperty(expander, group, property);
                 }
             }
