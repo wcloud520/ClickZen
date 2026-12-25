@@ -18,6 +18,9 @@ namespace ClickZen.App.Services;
 /// <summary>A task fired on one device (raised on the UI thread).</summary>
 public sealed record TaskFiredInfo(DeviceRun Run, TaskFiredEventArgs Args, DateTime At);
 
+/// <summary>A .czscheme file in the default schemes directory, shown in the scheme list.</summary>
+public sealed record SchemeFileInfo(string Path, string Name, DateTime ModifiedAt, int TaskCount, string Summary);
+
 /// <summary>
 /// The open .czscheme document (scheme + embedded recordings) and the engines running it.
 /// Singleton, so the document and running engines survive page navigation.
@@ -186,7 +189,45 @@ public sealed partial class AutomationService : ObservableObject, IDisposable
         };
     }
 
-    public void New() => Replace(CreateScheme(), new Dictionary<string, RecordingDocument>(StringComparer.Ordinal), null);
+    /// <summary>Scheme files in the default schemes directory, newest first.</summary>
+    public IReadOnlyList<SchemeFileInfo> ListSchemeFiles()
+    {
+        var dir = DefaultDirectory;
+        if (!Directory.Exists(dir))
+        {
+            return [];
+        }
+
+        var list = new List<SchemeFileInfo>();
+        foreach (var file in Directory.EnumerateFiles(dir, "*" + SchemePackage.FileExtension)
+                     .Select(p => new FileInfo(p))
+                     .OrderByDescending(f => f.LastWriteTimeUtc))
+        {
+            int taskCount;
+            try
+            {
+                taskCount = SchemePackage.Load(file.FullName).Scheme.Tasks.Count;
+            }
+            catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException
+                or System.IO.Compression.ZipException or System.Text.Json.JsonException)
+            {
+                taskCount = -1;
+            }
+
+            var summary = taskCount < 0
+                ? file.LastWriteTime.ToString("MM-dd HH:mm")
+                : Loc.Format("Auto_SchemeSummary", taskCount, file.LastWriteTime.ToString("MM-dd HH:mm"));
+            list.Add(new SchemeFileInfo(file.FullName, file.Name, file.LastWriteTime, taskCount, summary));
+        }
+
+        return list;
+    }
+
+    public void New()
+    {
+        Replace(CreateScheme(), new Dictionary<string, RecordingDocument>(StringComparer.Ordinal), null);
+        _settings.Update(s => s.Automation.LastSchemePath = "");
+    }
 
     public void Open(string path)
     {
@@ -197,6 +238,7 @@ public sealed partial class AutomationService : ObservableObject, IDisposable
         }
 
         Replace(contents.Scheme, contents.Recordings, path);
+        _settings.Update(s => s.Automation.LastSchemePath = path);
         _log.LogInformation("Scheme opened from {Path}: {Tasks} task(s), {Templates} template(s), {Recordings} recording(s)",
             path, Scheme.Tasks.Count, Scheme.Templates.Count, Recordings.Count);
     }
@@ -216,6 +258,7 @@ public sealed partial class AutomationService : ObservableObject, IDisposable
         SchemePackage.Save(path, Scheme, Recordings);
         FilePath = path;
         IsDirty = false;
+        _settings.Update(s => s.Automation.LastSchemePath = path);
         OnPropertyChanged(nameof(DisplayName));
         _log.LogInformation("Scheme saved to {Path}: {Tasks} task(s), {Templates} template(s)", path, Scheme.Tasks.Count, Scheme.Templates.Count);
     }

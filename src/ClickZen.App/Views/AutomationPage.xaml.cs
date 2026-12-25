@@ -35,6 +35,7 @@ public sealed partial class AutomationPage : Page, IAutomationEditorHost
     private bool _summariesStale;
     private bool _syncingInterval;
     private bool _busyDialog;
+    private bool _suppressSchemePicker;
 
     public AutomationPage()
     {
@@ -213,6 +214,7 @@ public sealed partial class AutomationPage : Page, IAutomationEditorHost
         TaskList.SelectedItem = Service.Tasks.FirstOrDefault();
         ShowTask(SelectedTask);
         UpdateDocument();
+        RefreshSchemePicker();
     }
 
     private void OnServiceChanged(object? sender, PropertyChangedEventArgs e)
@@ -220,6 +222,9 @@ public sealed partial class AutomationPage : Page, IAutomationEditorHost
         switch (e.PropertyName)
         {
             case nameof(AutomationService.FilePath):
+                UpdateDocument();
+                RefreshSchemePicker();
+                break;
             case nameof(AutomationService.IsDirty):
             case nameof(AutomationService.DisplayName):
                 UpdateDocument();
@@ -1010,6 +1015,59 @@ private void OnTaskOrientationChanged(AutomationTask task)
     public Task OpenDocumentAsync() => OpenAsync();
 
     private async void OnOpenClick(object sender, RoutedEventArgs e) => await OpenAsync();
+
+    private void RefreshSchemePicker()
+    {
+        _suppressSchemePicker = true;
+        try
+        {
+            var files = Service.ListSchemeFiles();
+            SchemePicker.ItemsSource = files;
+            SchemePicker.SelectedItem = files.FirstOrDefault(f =>
+                string.Equals(f.Path, Service.FilePath, StringComparison.OrdinalIgnoreCase));
+        }
+        finally
+        {
+            _suppressSchemePicker = false;
+        }
+    }
+
+    private void OnRefreshSchemesClick(object sender, RoutedEventArgs e) => RefreshSchemePicker();
+
+    private async void OnSchemePickerSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_suppressSchemePicker || SchemePicker.SelectedItem is not SchemeFileInfo file ||
+            string.Equals(file.Path, Service.FilePath, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        if (Service.IsRunning)
+        {
+            ShowMessage(_loc["Auto_StopFirst"], isError: true);
+            RefreshSchemePicker();
+            return;
+        }
+
+        CommitSchemeName();
+        if (!await ConfirmDiscardAsync())
+        {
+            RefreshSchemePicker();
+            return;
+        }
+
+        try
+        {
+            Service.Open(file.Path);
+            App.Current.MainWindow?.ShowInfo(_loc.Format("Auto_Opened", file.Name), InfoBarSeverity.Success);
+        }
+        catch (Exception ex)
+        {
+            ShowMessage(_loc.Format("Auto_OpenFailed", ex.Message), isError: true);
+        }
+
+        RefreshSchemePicker();
+    }
 
     private async Task OpenAsync()
     {

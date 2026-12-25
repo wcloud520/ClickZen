@@ -85,6 +85,8 @@ public sealed class AutomationSettings
     public double DefaultDelayJitterPercent { get; set; } = 10.0;
     public double DefaultDurationJitterPercent { get; set; } = 10.0;
     public bool ClearVariablesOnStop { get; set; } = true;
+    /// <summary>Last opened/saved scheme file; reopened automatically on startup.</summary>
+    public string LastSchemePath { get; set; } = "";
 }
 
 public sealed class RecordingSettings

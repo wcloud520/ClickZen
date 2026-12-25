@@ -253,6 +253,9 @@
   <data name="Auto_New.ToolTipService.ToolTip" xml:space="preserve"><value>新建方案</value></data>
   <data name="Auto_Open.Label" xml:space="preserve"><value>打开</value></data>
   <data name="Auto_Open.ToolTipService.ToolTip" xml:space="preserve"><value>打开 .czscheme 方案（Ctrl+O）</value></data>
+  <data name="Auto_SchemePicker.Header" xml:space="preserve"><value>本地方案</value></data>
+  <data name="Auto_RefreshSchemes.ToolTipService.ToolTip" xml:space="preserve"><value>刷新方案列表</value></data>
+  <data name="Auto_SchemeSummary" xml:space="preserve"><value>{0} 个任务 · {1}</value></data>
   <data name="Auto_Save.Label" xml:space="preserve"><value>保存</value></data>
   <data name="Auto_Save.ToolTipService.ToolTip" xml:space="preserve"><value>保存（Ctrl+S）</value></data>
   <data name="Auto_SaveAs.Label" xml:space="preserve"><value>另存为</value></data>

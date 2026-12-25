@@ -131,6 +131,23 @@ public partial class App : Application
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
+        if (!IsSmokeTest && !IsMcpSelfTest)
+        {
+            var automation = _services.GetRequiredService<AutomationService>();
+            var last = _services.GetRequiredService<SettingsService>().Current.Automation.LastSchemePath;
+            if (!string.IsNullOrWhiteSpace(last) && File.Exists(last))
+            {
+                try
+                {
+                    automation.Open(last);
+                }
+                catch (Exception ex)
+                {
+                    _log.LogWarning(ex, "Could not reopen last scheme {Path}", last);
+                }
+            }
+        }
+
         _window = new MainWindow(_services);
         _window.Closed += OnMainWindowClosed;
         _window.Activate();

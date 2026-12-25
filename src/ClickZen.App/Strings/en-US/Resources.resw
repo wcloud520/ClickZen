@@ -253,6 +253,9 @@
   <data name="Auto_New.ToolTipService.ToolTip" xml:space="preserve"><value>New scheme</value></data>
   <data name="Auto_Open.Label" xml:space="preserve"><value>Open</value></data>
   <data name="Auto_Open.ToolTipService.ToolTip" xml:space="preserve"><value>Open a .czscheme scheme (Ctrl+O)</value></data>
+  <data name="Auto_SchemePicker.Header" xml:space="preserve"><value>Local schemes</value></data>
+  <data name="Auto_RefreshSchemes.ToolTipService.ToolTip" xml:space="preserve"><value>Refresh the scheme list</value></data>
+  <data name="Auto_SchemeSummary" xml:space="preserve"><value>{0} task(s) · {1}</value></data>
   <data name="Auto_Save.Label" xml:space="preserve"><value>Save</value></data>
   <data name="Auto_Save.ToolTipService.ToolTip" xml:space="preserve"><value>Save (Ctrl+S)</value></data>
   <data name="Auto_SaveAs.Label" xml:space="preserve"><value>Save as</value></data>

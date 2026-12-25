@@ -6,6 +6,9 @@ Auto_New.Label	新建	New
 Auto_New.ToolTipService.ToolTip	新建方案	New scheme
 Auto_Open.Label	打开	Open
 Auto_Open.ToolTipService.ToolTip	打开 .czscheme 方案（Ctrl+O）	Open a .czscheme scheme (Ctrl+O)
+Auto_SchemePicker.Header	本地方案	Local schemes
+Auto_RefreshSchemes.ToolTipService.ToolTip	刷新方案列表	Refresh the scheme list
+Auto_SchemeSummary	{0} 个任务 · {1}	{0} task(s) · {1}
 Auto_Save.Label	保存	Save
 Auto_Save.ToolTipService.ToolTip	保存（Ctrl+S）	Save (Ctrl+S)
 Auto_SaveAs.Label	另存为	Save as
