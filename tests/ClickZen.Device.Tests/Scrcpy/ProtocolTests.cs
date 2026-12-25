@@ -221,7 +221,7 @@ public sealed class ScrcpyServerOptionsTests
         var cmd = new ScrcpyServerOptions { Scid = 1 }.BuildCommand();
         Assert.Equal(
             "CLASSPATH=/data/local/tmp/clickzen-scrcpy-server.jar app_process / com.genymobile.scrcpy.Server 4.1 " +
-            "scid=00000001 log_level=info audio=false max_size=1280 max_fps=60 stay_awake=true clipboard_autosync=false",
+            "scid=00000001 log_level=info audio=false max_size=1280 max_fps=30 stay_awake=true clipboard_autosync=false",
             cmd);
 
         // Server defaults must not appear: video/control/video_codec/cleanup are true/h264/true,

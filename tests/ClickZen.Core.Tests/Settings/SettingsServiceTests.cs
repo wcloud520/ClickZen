@@ -64,7 +64,7 @@ public sealed class SettingsServiceTests : IDisposable
         var s = Create().Current;
 
         Assert.Equal(LanguagePreference.English, s.Appearance.Language);
-        Assert.Equal(60, s.Devices.MaxFps);
+        Assert.Equal(30, s.Devices.MaxFps);
         Assert.NotNull(s.Sync);
     }
 
