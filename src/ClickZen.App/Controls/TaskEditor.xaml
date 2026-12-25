@@ -111,21 +111,27 @@
                                           VerticalAlignment="Center" Toggled="OnEnabledToggled" />
                         </Grid>
                         <TextBox x:Name="NameBox" x:Uid="Editor_TaskName" TextChanged="OnNameChanged" />
-                        <Grid ColumnSpacing="8">
+                        <Grid ColumnSpacing="8" RowSpacing="8">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
                             <NumberBox x:Name="CooldownBox" x:Uid="Editor_Cooldown" Style="{StaticResource EditorNumberStyle}"
                                        Minimum="0" Maximum="86400000" SmallChange="100" LargeChange="1000"
                                        ValueChanged="OnCooldownChanged" />
                             <NumberBox Grid.Column="1" x:Name="PriorityBox" x:Uid="Editor_Priority" Style="{StaticResource EditorNumberStyle}"
                                        Minimum="-1000" Maximum="1000" SmallChange="1" LargeChange="10"
                                        ValueChanged="OnPriorityChanged" />
-                            <NumberBox Grid.Column="2" x:Name="RunLimitBox" x:Uid="Editor_RunLimit" Style="{StaticResource EditorNumberStyle}"
+                            <NumberBox Grid.Row="1" x:Name="RunLimitBox" x:Uid="Editor_RunLimit" Style="{StaticResource EditorNumberStyle}"
                                        Minimum="0" Maximum="1000000" SmallChange="1" LargeChange="10"
                                        ValueChanged="OnRunLimitChanged" />
+                            <NumberBox Grid.Row="1" Grid.Column="1" x:Name="RunsPerRoundBox" x:Uid="Editor_RunsPerRound" Style="{StaticResource EditorNumberStyle}"
+                                       Minimum="1" Maximum="1000" SmallChange="1" LargeChange="10"
+                                       ValueChanged="OnRunsPerRoundChanged" />
                         </Grid>
                         <StackPanel Spacing="4">
                             <ComboBox x:Name="OrientationBox" x:Uid="Editor_Orientation" HorizontalAlignment="Stretch" MinWidth="0"

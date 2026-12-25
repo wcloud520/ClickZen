@@ -130,6 +130,7 @@ public sealed partial class TaskEditor : UserControl
             CooldownBox.Value = _task.CooldownMs;
             PriorityBox.Value = _task.Priority;
             RunLimitBox.Value = _task.RunLimit;
+            RunsPerRoundBox.Value = Math.Max(1, _task.RunsPerRound);
             OrientationBox.SelectedIndex = Array.IndexOf(Orientations, _task.Orientation);
         }
         finally
@@ -224,6 +225,9 @@ public sealed partial class TaskEditor : UserControl
 
     private void OnRunLimitChanged(NumberBox sender, NumberBoxValueChangedEventArgs args) =>
         SetInt(sender, args, () => _task!.RunLimit, v => _task!.RunLimit = v);
+
+    private void OnRunsPerRoundChanged(NumberBox sender, NumberBoxValueChangedEventArgs args) =>
+        SetInt(sender, args, () => Math.Max(1, _task!.RunsPerRound), v => _task!.RunsPerRound = v);
 
     private void SetInt(NumberBox box, NumberBoxValueChangedEventArgs args, Func<int> get, Action<int> set)
     {

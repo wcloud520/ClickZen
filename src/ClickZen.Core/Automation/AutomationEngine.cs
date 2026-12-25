@@ -14,7 +14,8 @@ namespace ClickZen.Core.Automation;
 /// <list type="number">
 /// <item>Take the newest frame (a frame captured after the last input action, if there was one).</item>
 /// <item>Visit enabled tasks by priority (desc), then list order. Skip tasks that are disabled,
-///       over their run limit, or still cooling down (cooldown counts from the end of the last run).</item>
+///       over their run limit, or still cooling down (cooldown counts from the end of the last run).
+///       Each task repeats <see cref="AutomationTask.RunsPerRound"/> times within the round.</item>
 /// <item>Check the task's precondition, then each rule in order; a matching rule runs its actions.
 ///       As soon as an action touched the screen, later conditions use a fresh frame.</item>
 /// <item>Sleep <see cref="SchemeSettings.CheckIntervalMs"/>.</item>
@@ -168,7 +169,12 @@ public sealed class AutomationEngine
         }
     }
 
-    /// <summary>Evaluates every task once. Returns false when a Stop(Scheme) action fired.</summary>
+    private readonly record struct TaskRunResult(bool StopScheme, bool StopRepeats, Frame CurrentFrame);
+
+    /// <summary>
+    /// Evaluates every task in priority order, repeating each <see cref="AutomationTask.RunsPerRound"/> times.
+    /// Returns false when a Stop(Scheme) action fired.
+    /// </summary>
     public async Task<bool> RunRoundAsync(CancellationToken ct)
     {
         Rounds++;
@@ -199,102 +205,135 @@ public sealed class AutomationEngine
                 continue;
             }
 
-            // Tasks made for the other screen orientation wait (no run count, no cooldown) until the screen turns.
-            var screen = ScreenSize(frame);
-            NoteOrientation(screen);
-            if (!TaskOrientations.RunsOn(task, _scheme.RefSize, screen))
-            {
-                continue;
-            }
-
-            var ctx = new EvalContext(frame, screen, task, rt);
-            var preLabel = $"{task.Name}: precondition";
-            if (task.PreconditionLoopWait)
-            {
-                if (!await WaitUntilAsync(task.Precondition, task, preLabel, ctx, task.PreconditionLoopWaitTimeoutMs, ct))
-                {
-                    // 前置条件超时或方案到时：本轮跳过该任务
-                    continue;
-                }
-            }
-            else if (!EvalGroup(task.Precondition, ctx, preLabel))
-            {
-                continue;
-            }
-
-            // A match found by the precondition is visible to every rule; a rule's own match only to itself.
-            var preMatch = ctx.LastMatch;
-            var preScore = ctx.LastScore;
-            var fired = false;
-            foreach (var rule in task.Rules.Where(r => r.Enabled))
+            // Cooldown is checked once per round; repeats belong to the same task execution.
+            var repeats = Math.Max(1, task.RunsPerRound);
+            for (var repeat = 0; repeat < repeats; repeat++)
             {
                 ct.ThrowIfCancellationRequested();
-                ctx.LastMatch = preMatch;
-                ctx.LastScore = preScore;
-                var ruleLabel = string.IsNullOrEmpty(rule.Name) ? $"{task.Name}: rule" : $"{task.Name} / {rule.Name}";
-                if (rule.LoopWait)
+                if (rt.Disabled || (task.RunLimit > 0 && rt.RunCount >= task.RunLimit))
                 {
-                    // 循环等待该规则条件满足（受该规则的超时约束）后再执行
-                    if (!await WaitUntilAsync(rule.When, task, ruleLabel, ctx, rule.LoopWaitTimeoutMs, ct))
-                    {
-                        // 超时或方案到时：结束该任务本次执行，不跑后续规则
-                        break;
-                    }
-                }
-                else if (!EvalGroup(rule.When, ctx, ruleLabel))
-                {
-                    continue;
+                    break;
                 }
 
-                fired = true;
-                rt.LastRule = rule.Name;
-                TaskFired?.Invoke(this, new TaskFiredEventArgs(task.Id, task.Name, rule.Name,
-                    ctx.LastMatch is { } m ? new MatchResult(true, ctx.LastScore, new RectI(m.X, m.Y, 0, 0)) : null));
-                Emit(LogLevel.Information, string.IsNullOrEmpty(rule.Name) ? $"{task.Name}: triggered" : $"{task.Name} / {rule.Name}: triggered", task.Id);
-
-                await ExecuteRuleAsync(rule, ctx, ct);
-                if (ctx.StopScheme)
+                // Tasks made for the other screen orientation wait (no run count, no cooldown) until the screen turns.
+                var screen = ScreenSize(frame);
+                NoteOrientation(screen);
+                if (!TaskOrientations.RunsOn(task, _scheme.RefSize, screen))
                 {
-                    Emit(LogLevel.Information, $"{task.Name}: stop requested", task.Id);
-                    rt.RunCount++;
-                    rt.LastRunEndMs = _env.Clock.ElapsedMs;
+                    break;
+                }
+
+                var result = await RunTaskOnceAsync(task, rt, frame, screen, ct);
+                frame = result.CurrentFrame;
+                if (result.StopScheme)
+                {
                     return false;
                 }
 
-                var rotated = false;
-                if (ctx.TouchedScreen)
-                {
-                    frame = await NextFrameAsync(ct) ?? frame;
-                    ctx.Frame = frame;
-                    ctx.TouchedScreen = false;
-                    var after = ScreenSize(frame);
-                    rotated = TaskOrientations.Of(after) != TaskOrientations.Of(ctx.Screen);
-                    ctx.Screen = after;
-                }
-
-                // 执行后同步外层 frame，供同轮后续任务使用
-                frame = ctx.Frame;
-
-                // After a rotation the task's coordinates (and the precondition's match) belong to the old orientation.
-                if (rule.StopAfterMatch || rt.Disabled || rotated)
+                if (result.StopRepeats)
                 {
                     break;
                 }
-
-                if (!TaskOrientations.RunsOn(task, _scheme.RefSize, ctx.Screen))
-                {
-                    Emit(LogLevel.Information, $"{task.Name}: orientation changed during loop wait, stopping task", task.Id);
-                    break;
-                }
-            }
-            if (fired)
-            {
-                rt.RunCount++;
-                rt.LastRunEndMs = _env.Clock.ElapsedMs;
             }
         }
 
         return true;
+    }
+
+    private async Task<TaskRunResult> RunTaskOnceAsync(AutomationTask task, TaskRuntime rt, Frame frame, SizeI screen, CancellationToken ct)
+    {
+        var ctx = new EvalContext(frame, screen, task, rt);
+        var preLabel = $"{task.Name}: precondition";
+        if (task.PreconditionLoopWait)
+        {
+            if (!await WaitUntilAsync(task.Precondition, task, preLabel, ctx, task.PreconditionLoopWaitTimeoutMs, ct))
+            {
+                // 前置条件超时或方案到时：跳过该任务的剩余重复
+                return new(false, true, ctx.Frame);
+            }
+        }
+        else if (!EvalGroup(task.Precondition, ctx, preLabel))
+        {
+            return new(false, true, ctx.Frame);
+        }
+
+        // A match found by the precondition is visible to every rule; a rule's own match only to itself.
+        var preMatch = ctx.LastMatch;
+        var preScore = ctx.LastScore;
+        var fired = false;
+        var stopRepeats = false;
+        foreach (var rule in task.Rules.Where(r => r.Enabled))
+        {
+            ct.ThrowIfCancellationRequested();
+            ctx.LastMatch = preMatch;
+            ctx.LastScore = preScore;
+            var ruleLabel = string.IsNullOrEmpty(rule.Name) ? $"{task.Name}: rule" : $"{task.Name} / {rule.Name}";
+            if (rule.LoopWait)
+            {
+                // 循环等待该规则条件满足（受该规则的超时约束）后再执行
+                if (!await WaitUntilAsync(rule.When, task, ruleLabel, ctx, rule.LoopWaitTimeoutMs, ct))
+                {
+                    // 超时或方案到时：结束该任务本次执行，不跑后续规则或重复
+                    stopRepeats = true;
+                    break;
+                }
+            }
+            else if (!EvalGroup(rule.When, ctx, ruleLabel))
+            {
+                continue;
+            }
+
+            fired = true;
+            rt.LastRule = rule.Name;
+            TaskFired?.Invoke(this, new TaskFiredEventArgs(task.Id, task.Name, rule.Name,
+                ctx.LastMatch is { } m ? new MatchResult(true, ctx.LastScore, new RectI(m.X, m.Y, 0, 0)) : null));
+            Emit(LogLevel.Information, string.IsNullOrEmpty(rule.Name) ? $"{task.Name}: triggered" : $"{task.Name} / {rule.Name}: triggered", task.Id);
+
+            await ExecuteRuleAsync(rule, ctx, ct);
+            if (ctx.StopScheme)
+            {
+                Emit(LogLevel.Information, $"{task.Name}: stop requested", task.Id);
+                rt.RunCount++;
+                rt.LastRunEndMs = _env.Clock.ElapsedMs;
+                return new(true, true, ctx.Frame);
+            }
+
+            var rotated = false;
+            if (ctx.TouchedScreen)
+            {
+                frame = await NextFrameAsync(ct) ?? frame;
+                ctx.Frame = frame;
+                ctx.TouchedScreen = false;
+                var after = ScreenSize(frame);
+                rotated = TaskOrientations.Of(after) != TaskOrientations.Of(ctx.Screen);
+                ctx.Screen = after;
+            }
+
+            // 执行后同步外层 frame，供同轮后续任务与重复使用
+            frame = ctx.Frame;
+
+            // After a rotation the task's coordinates (and the precondition's match) belong to the old orientation.
+            if (rule.StopAfterMatch || rt.Disabled || rotated)
+            {
+                stopRepeats = rt.Disabled || rotated;
+                break;
+            }
+
+            if (!TaskOrientations.RunsOn(task, _scheme.RefSize, ctx.Screen))
+            {
+                Emit(LogLevel.Information, $"{task.Name}: orientation changed during loop wait, stopping task", task.Id);
+                stopRepeats = true;
+                break;
+            }
+        }
+
+        if (fired)
+        {
+            rt.RunCount++;
+            rt.LastRunEndMs = _env.Clock.ElapsedMs;
+        }
+
+        return new(false, stopRepeats, ctx.Frame);
     }
 
     // ------------------------------------------------------------------ frames

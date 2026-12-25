@@ -645,4 +645,94 @@ public sealed class AutomationEngineTests
         Assert.Contains(logs, e => e.Message.Contains("t / r [All] = False"));
         Assert.Contains(logs, e => e.Message.Contains("condition expression(false) = False"));
     }
+
+    [Fact]
+    public async Task Runs_per_round_repeats_task_five_times_before_next_task()
+    {
+        // B has higher priority and runs 5 times in the same round; C only sees the result afterwards.
+        var b = new AutomationTask
+        {
+            Id = "B", Name = "B", CooldownMs = 0, Priority = 10, RunsPerRound = 5,
+            Rules = [new Rule
+            {
+                Name = "r", When = Expr("$task.runs < 5"), LoopWait = false,
+                Then =
+                [
+                    new SetVariableAction { Variable = "b_done", Expression = "b_done + 1" },
+                    new TextAction { Text = "B" },
+                ],
+            }],
+        };
+        var c = new AutomationTask
+        {
+            Id = "C", Name = "C", CooldownMs = 0, Priority = 0,
+            Rules = [new Rule { Name = "r", When = Expr("b_done >= 5"), Then = [new TextAction { Text = "C" }], LoopWait = false }],
+        };
+        var engine = Engine(NewScheme(c, b));
+
+        await engine.RunAsync(Ct, maxRounds: 1);
+
+        Assert.Equal(["B", "B", "B", "B", "B", "C"], _input.Calls.Select(x => x.Text ?? "").ToArray());
+        Assert.Equal(5, engine.Runtime["B"].RunCount);
+        Assert.Equal(1, engine.Runtime["C"].RunCount);
+        Assert.Equal(1, engine.Rounds);
+    }
+
+    [Fact]
+    public async Task Runs_per_round_stops_repeats_on_run_limit_or_stop_task()
+    {
+        var limited = new AutomationTask
+        {
+            Id = "L", Name = "L", CooldownMs = 0, RunsPerRound = 5, RunLimit = 3,
+            Rules = [new Rule { Name = "r", When = Always, Then = [new TextAction { Text = "L" }], LoopWait = false }],
+        };
+        var stopped = new AutomationTask
+        {
+            Id = "S", Name = "S", CooldownMs = 0, RunsPerRound = 5, Priority = -1,
+            Rules = [new Rule
+            {
+                Name = "r", When = Always, LoopWait = false,
+                Then = [new TextAction { Text = "S" }, new StopAction { Scope = StopScope.Task }],
+            }],
+        };
+        var engine = Engine(NewScheme(limited, stopped));
+
+        await engine.RunAsync(Ct, maxRounds: 1);
+
+        Assert.Equal(["L", "L", "L", "S"], _input.Calls.Select(x => x.Text ?? "").ToArray());
+        Assert.Equal(3, engine.Runtime["L"].RunCount);
+        Assert.Equal(1, engine.Runtime["S"].RunCount);
+    }
+
+    [Fact]
+    public async Task Runs_per_round_ignores_cooldown_between_repeats()
+    {
+        var task = new AutomationTask
+        {
+            Id = "t", Name = "t", CooldownMs = 1000, RunsPerRound = 3,
+            Rules = [new Rule { Name = "r", When = Always, Then = [new SetVariableAction { Variable = "x", Expression = "x + 1" }], LoopWait = false }],
+        };
+        var engine = Engine(NewScheme(task));
+
+        await engine.RunAsync(Ct, maxRounds: 1);
+
+        Assert.Equal(3, engine.Runtime["t"].RunCount);
+    }
+
+    [Fact]
+    public async Task Runs_per_round_zero_runs_once_and_stop_after_match_keeps_repeating()
+    {
+        var task = new AutomationTask
+        {
+            Id = "t", Name = "t", CooldownMs = 0, RunsPerRound = 0,
+            Rules = [new Rule { Name = "r", When = Always, Then = [new TextAction { Text = "x" }], LoopWait = false, StopAfterMatch = true }],
+        };
+        await Engine(NewScheme(task)).RunAsync(Ct, maxRounds: 1);
+        Assert.Single(_input.Calls);
+
+        task.RunsPerRound = 2;
+        _input.Calls.Clear();
+        await Engine(NewScheme(task)).RunAsync(Ct, maxRounds: 1);
+        Assert.Equal(["x", "x"], _input.Calls.Select(x => x.Text ?? "").ToArray());
+    }
 }

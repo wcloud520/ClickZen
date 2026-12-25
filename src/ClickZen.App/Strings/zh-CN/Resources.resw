@@ -364,7 +364,7 @@
   <data name="Workbench_CaptureHint" xml:space="preserve"><value>在右侧画面上拖拽框选要截取为模板的区域。</value></data>
   <data name="Editor_Placeholder.Text" xml:space="preserve"><value>选择左侧的任务进行编辑</value></data>
   <data name="Editor_BasicHeader.Text" xml:space="preserve"><value>基本信息</value></data>
-  <data name="Editor_BasicHint.Text" xml:space="preserve"><value>冷却从任务执行完成后开始计时；优先级高的任务在同一轮中先判断；运行次数上限为 0 表示不限。</value></data>
+  <data name="Editor_BasicHint.Text" xml:space="preserve"><value>冷却从任务执行完成后开始计时；每轮次数让任务在同一轮内连续执行多次；优先级高的任务在同一轮中先判断；运行次数上限为 0 表示不限。</value></data>
   <data name="Editor_TaskEnabled.OnContent" xml:space="preserve"><value>已启用</value></data>
   <data name="Editor_TaskEnabled.OffContent" xml:space="preserve"><value>已停用</value></data>
   <data name="Editor_TaskName.Header" xml:space="preserve"><value>任务名称</value></data>
@@ -372,6 +372,7 @@
   <data name="Editor_Cooldown.Header" xml:space="preserve"><value>冷却 (ms)</value></data>
   <data name="Editor_Priority.Header" xml:space="preserve"><value>优先级</value></data>
   <data name="Editor_RunLimit.Header" xml:space="preserve"><value>运行次数上限</value></data>
+  <data name="Editor_RunsPerRound.Header" xml:space="preserve"><value>每轮次数</value></data>
   <data name="Editor_Orientation.Header" xml:space="preserve"><value>屏幕方向</value></data>
   <data name="Editor_PreconditionHeader.Text" xml:space="preserve"><value>前置条件</value></data>
   <data name="Editor_PreconditionHint.Text" xml:space="preserve"><value>每一轮先判断前置条件，满足后才会依次判断下面的规则；默认开启循环等待。留空表示总是满足。</value></data>

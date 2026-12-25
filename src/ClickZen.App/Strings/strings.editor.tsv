@@ -3,7 +3,7 @@
 # ---- XAML (x:Uid) ----
 Editor_Placeholder.Text	选择左侧的任务进行编辑	Select a task on the left to edit it
 Editor_BasicHeader.Text	基本信息	Basics
-Editor_BasicHint.Text	冷却从任务执行完成后开始计时；优先级高的任务在同一轮中先判断；运行次数上限为 0 表示不限。	Cooldown starts when the task finishes; higher priority tasks are checked first within a round; a run limit of 0 means unlimited.
+Editor_BasicHint.Text	冷却从任务执行完成后开始计时；每轮次数让任务在同一轮内连续执行多次；优先级高的任务在同一轮中先判断；运行次数上限为 0 表示不限。	Cooldown starts when the task finishes; runs per round repeats a task within the same round; higher priority tasks are checked first within a round; a run limit of 0 means unlimited.
 Editor_TaskEnabled.OnContent	已启用	Enabled
 Editor_TaskEnabled.OffContent	已停用	Disabled
 Editor_TaskName.Header	任务名称	Task name
@@ -11,6 +11,7 @@ Editor_TaskName.PlaceholderText	例如：领取每日奖励	e.g. Collect daily r
 Editor_Cooldown.Header	冷却 (ms)	Cooldown (ms)
 Editor_Priority.Header	优先级	Priority
 Editor_RunLimit.Header	运行次数上限	Run limit
+Editor_RunsPerRound.Header	每轮次数	Runs per round
 Editor_Orientation.Header	屏幕方向	Screen orientation
 Editor_PreconditionHeader.Text	前置条件	Precondition
 Editor_PreconditionHint.Text	每一轮先判断前置条件，满足后才会依次判断下面的规则；默认开启循环等待。留空表示总是满足。	Checked first every round; the rules below are only considered when it holds. Loop wait is on by default. Empty means always.
