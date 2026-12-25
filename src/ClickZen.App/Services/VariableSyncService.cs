@@ -49,6 +49,7 @@ public sealed partial class VariableSyncService : ObservableObject, IAsyncDispos
                 continue;
             }
 
+            def.Scope = VariableScope.Global;
             _scriptDeclared[def.Name] = def;
             if (def.Sync != SyncDirection.None)
             {
@@ -109,6 +110,85 @@ public sealed partial class VariableSyncService : ObservableObject, IAsyncDispos
                 return new Dictionary<string, SyncDirection>(_directions, StringComparer.Ordinal);
             }
         }
+    }
+
+    /// <summary>Global declarations created by sync clients, editable from the Variables page.</summary>
+    public IReadOnlyList<VariableDefinition> ScriptDeclarations
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _scriptDeclared.Values.ToArray();
+            }
+        }
+    }
+
+    public bool IsScriptDeclaration(VariableDefinition? def)
+    {
+        if (def is null)
+        {
+            return false;
+        }
+
+        lock (_lock)
+        {
+            return _scriptDeclared.TryGetValue(def.Name, out var stored) && ReferenceEquals(stored, def);
+        }
+    }
+
+    /// <summary>Persists edits made in the Variables page to a script-declared global.</summary>
+    public void UpdateScriptDeclaration(VariableDefinition def)
+    {
+        lock (_lock)
+        {
+            if (!_scriptDeclared.TryGetValue(def.Name, out var stored) || !ReferenceEquals(stored, def))
+            {
+                return;
+            }
+
+            def.Scope = VariableScope.Global;
+            def.UserEdited = true;
+            if (def.Sync == SyncDirection.None)
+            {
+                _directions.Remove(def.Name);
+            }
+            else
+            {
+                _directions[def.Name] = def.Sync;
+            }
+
+            if (_globals.DeclaredType(def.Name) != def.Type || !_globals.Contains(def.Name))
+            {
+                _globals.Declare(def.Name, def.Type, def.Initial.ConvertTo(def.Type));
+            }
+
+            SaveDeclared();
+        }
+
+        DirectionsChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Removes a script-declared global from the persistent declaration table.</summary>
+    public void RemoveScriptDeclaration(VariableDefinition def)
+    {
+        lock (_lock)
+        {
+            if (!_scriptDeclared.TryGetValue(def.Name, out var stored) || !ReferenceEquals(stored, def))
+            {
+                return;
+            }
+
+            _scriptDeclared.Remove(def.Name);
+            if (!_schemeNames.Contains(def.Name))
+            {
+                _directions.Remove(def.Name);
+            }
+
+            SaveDeclared();
+        }
+
+        DirectionsChanged?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>
@@ -193,7 +273,8 @@ public sealed partial class VariableSyncService : ObservableObject, IAsyncDispos
                     return "conflict";
                 }
 
-                if (existing.Sync != req.Sync)
+                // Once edited in the UI, the user's settings win over repeated script declarations.
+                if (!existing.UserEdited && existing.Sync != req.Sync)
                 {
                     existing.Sync = req.Sync;
                     _directions[req.Name] = req.Sync;

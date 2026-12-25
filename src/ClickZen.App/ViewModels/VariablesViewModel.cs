@@ -15,14 +15,16 @@ public enum VariableRowSource
 {
     /// <summary>Declared in the open scheme.</summary>
     Declared,
+    /// <summary>Declared globally by a sync client via the declare protocol (editable).</summary>
+    ScriptDeclared,
     /// <summary>Only exists at run time (created by an action, a sync client…).</summary>
     Runtime,
 }
 
 /// <summary>
-/// One row of the variables table: a declaration of the open scheme (editable), or a runtime-only
-/// value. <see cref="CurrentValue"/> shows the live value – global store, or the scheme scope of the
-/// selected running device.
+/// One row of the variables table: a declaration of the open scheme, a global declaration created by
+/// a sync client, or a runtime-only value. <see cref="CurrentValue"/> shows the live value – global
+/// store, or the scheme scope of the selected running device.
 /// </summary>
 public sealed partial class VariableRow : ObservableObject
 {
@@ -52,7 +54,16 @@ public sealed partial class VariableRow : ObservableObject
 
     public bool IsDeclared => Definition is not null;
 
-    public VariableRowSource Source => IsDeclared ? VariableRowSource.Declared : VariableRowSource.Runtime;
+    public bool IsScriptDeclared => _owner.IsScriptDeclaration(Definition);
+
+    public VariableRowSource Source => Definition is null ? VariableRowSource.Runtime
+        : IsScriptDeclared ? VariableRowSource.ScriptDeclared : VariableRowSource.Declared;
+
+    /// <summary>Script-declared names are fixed so clients keep writing to the same variable.</summary>
+    public bool IsNameEditable => IsDeclared && !IsScriptDeclared;
+
+    /// <summary>Script-declared globals always live in the global store.</summary>
+    public bool IsScopeEditable => IsDeclared && !IsScriptDeclared;
 
     [ObservableProperty]
     public partial string Name { get; set; } = "";
@@ -81,7 +92,7 @@ public sealed partial class VariableRow : ObservableObject
 
     partial void OnNameChanged(string value)
     {
-        if (_loading || Definition is null)
+        if (_loading || Definition is null || IsScriptDeclared)
         {
             return;
         }
@@ -90,7 +101,7 @@ public sealed partial class VariableRow : ObservableObject
         if (NameError is null)
         {
             Definition.Name = value.Trim();
-            _owner.DefinitionsEdited();
+            _owner.DefinitionsEdited(IsScriptDeclared ? Definition : null);
         }
     }
 
@@ -106,18 +117,18 @@ public sealed partial class VariableRow : ObservableObject
         _loading = true;
         Initial = Definition.Initial.AsString;
         _loading = false;
-        _owner.DefinitionsEdited();
+        _owner.DefinitionsEdited(IsScriptDeclared ? Definition : null);
     }
 
     partial void OnScopeIndexChanged(int value)
     {
-        if (_loading || Definition is null || value < 0)
+        if (_loading || Definition is null || IsScriptDeclared || value < 0)
         {
             return;
         }
 
         Definition.Scope = (VariableScope)value;
-        _owner.DefinitionsEdited();
+        _owner.DefinitionsEdited(IsScriptDeclared ? Definition : null);
     }
 
     partial void OnSyncIndexChanged(int value)
@@ -128,7 +139,7 @@ public sealed partial class VariableRow : ObservableObject
         }
 
         Definition.Sync = (SyncDirection)value;
-        _owner.DefinitionsEdited();
+        _owner.DefinitionsEdited(IsScriptDeclared ? Definition : null);
     }
 
     partial void OnInitialChanged(string value)
@@ -139,7 +150,7 @@ public sealed partial class VariableRow : ObservableObject
         }
 
         Definition.Initial = VariableValue.Parse(value ?? "").ConvertTo(Definition.Type);
-        _owner.DefinitionsEdited();
+        _owner.DefinitionsEdited(IsScriptDeclared ? Definition : null);
     }
 
     partial void OnDescriptionChanged(string value)
@@ -150,7 +161,7 @@ public sealed partial class VariableRow : ObservableObject
         }
 
         Definition.Description = value ?? "";
-        _owner.DefinitionsEdited();
+        _owner.DefinitionsEdited(IsScriptDeclared ? Definition : null);
     }
 }
 
@@ -187,6 +198,7 @@ public sealed partial class VariablesViewModel : ObservableObject, IDisposable
         _automation.DocumentReplaced += OnDocumentReplaced;
         _automation.EnginesChanged += OnEnginesChanged;
         _sync.PropertyChanged += OnSyncChanged;
+        _sync.DirectionsChanged += OnDirectionsChanged;
         _sync.Globals.Changed += OnStoreChanged;
 
         Port = _sync.Port > 0 ? _sync.Port : SyncPortSetting;
@@ -319,7 +331,15 @@ public sealed partial class VariablesViewModel : ObservableObject, IDisposable
             return;
         }
 
-        _automation.Scheme.Variables.Remove(def);
+        if (row.IsScriptDeclared)
+        {
+            _sync.RemoveScriptDeclaration(def);
+        }
+        else
+        {
+            _automation.Scheme.Variables.Remove(def);
+        }
+
         DefinitionsEdited();
         Rebuild();
     }
@@ -361,8 +381,13 @@ public sealed partial class VariablesViewModel : ObservableObject, IDisposable
     public static bool IsIdentifier(string name) =>
         name.Length > 0 && (char.IsLetter(name[0]) || name[0] == '_') && name.All(c => char.IsLetterOrDigit(c) || c is '_' or '.');
 
-    internal void DefinitionsEdited()
+    internal void DefinitionsEdited(VariableDefinition? scriptDeclaration = null)
     {
+        if (scriptDeclaration is not null)
+        {
+            _sync.UpdateScriptDeclaration(scriptDeclaration);
+        }
+
         _automation.VariablesEdited();
         OnPropertyChanged(nameof(SchemeName));
     }
@@ -396,6 +421,8 @@ public sealed partial class VariablesViewModel : ObservableObject, IDisposable
 
         Rebuild();
     }
+
+    private void OnDirectionsChanged(object? sender, EventArgs e) => _ui.TryEnqueue(Rebuild);
 
     private void OnDocumentReplaced(object? sender, EventArgs e) => _ui.TryEnqueue(() =>
     {
@@ -457,6 +484,14 @@ public sealed partial class VariablesViewModel : ObservableObject, IDisposable
             Rows.Add(new VariableRow(this, def, def.Name));
         }
 
+        foreach (var def in _sync.ScriptDeclarations)
+        {
+            if (declared.Add(def.Name))
+            {
+                Rows.Add(new VariableRow(this, def, def.Name));
+            }
+        }
+
         foreach (var name in AllNames(SelectedView?.Store ?? _sync.Globals).Where(n => !declared.Contains(n)))
         {
             Rows.Add(new VariableRow(this, null, name));
@@ -496,6 +531,7 @@ public sealed partial class VariablesViewModel : ObservableObject, IDisposable
         _automation.DocumentReplaced -= OnDocumentReplaced;
         _automation.EnginesChanged -= OnEnginesChanged;
         _sync.PropertyChanged -= OnSyncChanged;
+        _sync.DirectionsChanged -= OnDirectionsChanged;
         _sync.Globals.Changed -= OnStoreChanged;
         if (_watched is not null && _watched != _sync.Globals)
         {

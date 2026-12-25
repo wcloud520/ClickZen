@@ -73,6 +73,9 @@ public sealed class VariableDefinition
     public VariableScope Scope { get; set; } = VariableScope.Scheme;
     public SyncDirection Sync { get; set; } = SyncDirection.None;
     public string Description { get; set; } = "";
+    /// <summary>Set when a script-declared global was edited in the UI; script re-declarations won't override it.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool UserEdited { get; set; }
 }
 
 public sealed class TemplateAsset

@@ -102,7 +102,7 @@
 
                                     <!-- Declared: editable; runtime-only: read-only name with a hint -->
                                     <StackPanel VerticalAlignment="Center">
-                                        <TextBox Text="{x:Bind Name, Mode=TwoWay}" IsEnabled="{x:Bind IsDeclared}"
+                                        <TextBox Text="{x:Bind Name, Mode=TwoWay}" IsEnabled="{x:Bind IsNameEditable}"
                                                  FontFamily="{StaticResource MonoFontFamily}" />
                                         <TextBlock Text="{x:Bind NameError, Mode=OneWay}" Foreground="{ThemeResource SystemFillColorCriticalBrush}"
                                                    Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap"
@@ -115,7 +115,7 @@
                                         <ComboBoxItem x:Uid="Vars_TypeBool" />
                                         <ComboBoxItem x:Uid="Vars_TypeString" />
                                     </ComboBox>
-                                    <ComboBox Grid.Column="2" SelectedIndex="{x:Bind ScopeIndex, Mode=TwoWay}" IsEnabled="{x:Bind IsDeclared}"
+                                    <ComboBox Grid.Column="2" SelectedIndex="{x:Bind ScopeIndex, Mode=TwoWay}" IsEnabled="{x:Bind IsScopeEditable}"
                                               HorizontalAlignment="Stretch" VerticalAlignment="Center">
                                         <ComboBoxItem x:Uid="Vars_ScopeScheme" />
                                         <ComboBoxItem x:Uid="Vars_ScopeGlobal" />

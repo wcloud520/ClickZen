@@ -105,11 +105,11 @@ ClickZen 可以把自动化方案中的变量通过 TCP 共享给其他程序：
 ### declare —— 声明全局变量
 
 ```json
-{"type":"declare","name":"today","var_type":"string","initial":"","sync":"receive","id":3}
+{"type":"declare","name":"today","var_type":"string","initial":"","sync":"both","id":3}
 → {"type":"ok","id":3}
 ```
 
-客户端可借此自动创建 Global 作用域变量，无需先在变量页手动声明。脚本声明的变量独立持久化在 `%LocalAppData%\ClickZen\declared-variables.json`，重启 ClickZen 或切换方案后依然有效。
+客户端可借此自动创建 Global 作用域变量，无需先在变量页手动声明。脚本声明的变量独立持久化在 `%LocalAppData%\ClickZen\declared-variables.json`，重启 ClickZen 或切换方案后依然有效，并在「变量」页显示为可编辑的全局变量：可修改类型、初始值、同步方向与当前值（作用域固定为全局、名称固定以便客户端继续按名写入）。在界面上修改后会自动持久化，且优先于客户端后续的重复 `declare`。
 
 | 字段 | 说明 |
 |---|---|
