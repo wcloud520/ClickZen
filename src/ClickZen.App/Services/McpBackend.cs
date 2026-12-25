@@ -373,7 +373,7 @@ public sealed class McpBackend : IClickZenBackend
                 }
 
                 // Keep the picture alive briefly after the call; auto-release when idle.
-                _ = await entry.AcquireFramesAsync(ct, TimeSpan.FromSeconds(30));
+                _ = await entry.AcquireFramesAsync(TimeSpan.FromSeconds(30), ct);
                 return true;
             });
             frames = await OnUi(() => entry.Frames);

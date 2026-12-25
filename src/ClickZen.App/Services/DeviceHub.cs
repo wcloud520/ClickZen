@@ -139,8 +139,8 @@ public sealed partial class DeviceEntry : ObservableObject
         Hub?.AcquireFrames(this, autoReleaseAfter) ?? NoopDisposable.Instance;
 
     /// <summary>Requests a live stream, waits until it is available, and returns its lease.</summary>
-    public Task<IDisposable> AcquireFramesAsync(CancellationToken ct = default, TimeSpan? autoReleaseAfter = null) =>
-        Hub?.AcquireFramesAsync(this, ct, autoReleaseAfter) ?? Task.FromResult<IDisposable>(NoopDisposable.Instance);
+    public Task<IDisposable> AcquireFramesAsync(TimeSpan? autoReleaseAfter = null, CancellationToken ct = default) =>
+        Hub?.AcquireFramesAsync(this, autoReleaseAfter, ct) ?? Task.FromResult<IDisposable>(NoopDisposable.Instance);
 
     private sealed class NoopDisposable : IDisposable
     {
@@ -626,7 +626,7 @@ public sealed partial class DeviceHub : ObservableObject, IAsyncDisposable
     }
 
     /// <summary>Starts the live picture on demand, waits until it is available, and returns its lease.</summary>
-    internal async Task<IDisposable> AcquireFramesAsync(DeviceEntry entry, CancellationToken ct = default, TimeSpan? autoReleaseAfter = null)
+    internal async Task<IDisposable> AcquireFramesAsync(DeviceEntry entry, TimeSpan? autoReleaseAfter = null, CancellationToken ct = default)
     {
         var lease = AddFrameLease(entry, autoReleaseAfter);
         try

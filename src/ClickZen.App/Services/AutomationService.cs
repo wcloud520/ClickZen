@@ -604,7 +604,7 @@ public sealed partial class AutomationService : ObservableObject, IDisposable
             var run = new DeviceRun(entry, Label(entry));
             try
             {
-                run.FrameLease = await entry.AcquireFramesAsync(CancellationToken.None);
+                run.FrameLease = await entry.AcquireFramesAsync();
                 var (scheme, engine) = await CreateEngineAsync(entry, run.Label, CancellationToken.None);
                 run.Scheme = scheme;
                 run.Engine = engine;
@@ -719,7 +719,7 @@ public sealed partial class AutomationService : ObservableObject, IDisposable
                 try
                 {
                     // Keep the picture alive across consecutive single steps; auto-release when idle.
-                    _ = await entry.AcquireFramesAsync(stepCts.Token, TimeSpan.FromSeconds(60));
+                    _ = await entry.AcquireFramesAsync(TimeSpan.FromSeconds(60), stepCts.Token);
                     if (!_stepEngines.TryGetValue(entry.Serial, out var step) || step.Version != _editVersion)
                     {
                         _matcher.ClearCache();
