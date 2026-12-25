@@ -381,6 +381,8 @@ public sealed partial class VariablesViewModel : ObservableObject, IDisposable
     public static bool IsIdentifier(string name) =>
         name.Length > 0 && (char.IsLetter(name[0]) || name[0] == '_') && name.All(c => char.IsLetterOrDigit(c) || c is '_' or '.');
 
+    internal bool IsScriptDeclaration(VariableDefinition? def) => _sync.IsScriptDeclaration(def);
+
     internal void DefinitionsEdited(VariableDefinition? scriptDeclaration = null)
     {
         if (scriptDeclaration is not null)
