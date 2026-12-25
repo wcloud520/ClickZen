@@ -209,7 +209,7 @@ public sealed partial class AutomationService : ObservableObject, IDisposable
                 taskCount = SchemePackage.Load(file.FullName).Scheme.Tasks.Count;
             }
             catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException
-                or System.IO.Compression.ZipException or System.Text.Json.JsonException)
+                or System.Text.Json.JsonException)
             {
                 taskCount = -1;
             }
