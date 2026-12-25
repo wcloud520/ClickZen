@@ -61,16 +61,10 @@ public sealed partial class DeviceHub
             var existing = FindWindowDevice(p.Id);
             if (existing is null)
             {
-                var entry = new DeviceEntry(BuildWindowInfo(p)) { Profile = p };
+                var entry = new DeviceEntry(BuildWindowInfo(p)) { Profile = p, Hub = this };
                 entry.WindowInputFactory = () => CreateWindowMirrorInput(entry);
                 Devices.Add(entry);
                 Current ??= entry;
-                if (_settings.Current.Mirror.OpenMirrorOnConnect)
-                {
-                    entry.WindowWanted = true;
-                    _ = StartWindowQuietlyAsync(entry);
-                }
-
                 continue;
             }
 
@@ -241,6 +235,11 @@ public sealed partial class DeviceHub
 
     private async Task StartWindowQuietlyAsync(DeviceEntry entry)
     {
+        if (!HasFrameLease(entry))
+        {
+            return;
+        }
+
         try
         {
             await StartWindowAsync(entry);
@@ -321,7 +320,7 @@ public sealed partial class DeviceHub
             return;
         }
 
-        var waiting = Devices.Where(d => d is { IsWindow: true, WindowWanted: true, WindowSource: null, WindowStarting: false }).ToList();
+        var waiting = Devices.Where(d => d is { IsWindow: true, WindowWanted: true, WindowSource: null, WindowStarting: false } && HasFrameLease(d)).ToList();
         if (waiting.Count == 0)
         {
             return;

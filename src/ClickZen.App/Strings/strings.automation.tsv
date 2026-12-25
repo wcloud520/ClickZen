@@ -103,7 +103,6 @@ Auto_LogToggle.Text	运行日志	Run log
 Auto_ClearLog.ToolTipService.ToolTip	清空运行日志	Clear the run log
 Auto_TargetCurrent	当前设备	Current device
 Auto_TargetCount	{0} 台设备	{0} devices
-Auto_TargetNotMirroring	{0}（未投屏）	{0} (not mirroring)
 Auto_NoTarget	没有可运行的设备。请先连接设备并开始投屏。	No device to run on. Connect a device and start mirroring first.
 Auto_DeviceNotMirroring	设备未在投屏，无法取得画面。	The device is not mirroring, so there is no picture.
 Auto_NothingToRun	方案中没有任务。	The scheme has no tasks.

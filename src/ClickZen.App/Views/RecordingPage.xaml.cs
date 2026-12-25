@@ -22,6 +22,7 @@ public sealed partial class RecordingPage : Page
     private readonly SettingsService _settings;
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(200) };
     private DeviceEntry? _entry;
+    private IDisposable? _lease;
     private bool _syncingSelection;
 
     public RecordingPage()
@@ -107,10 +108,13 @@ public sealed partial class RecordingPage : Page
             _entry.PropertyChanged -= OnEntryChanged;
         }
 
+        _lease?.Dispose();
+        _lease = null;
         _entry = entry;
         if (_entry is not null)
         {
             _entry.PropertyChanged += OnEntryChanged;
+            _lease = _entry.AcquireFrames();
         }
 
         Mirror.Show(_entry);

@@ -64,7 +64,7 @@ public sealed class DeviceDefaults
     /// <summary>Longest video edge sent by scrcpy-server, 0 = native resolution.</summary>
     public int MaxSize { get; set; } = 1280;
     public int VideoBitRateMbps { get; set; } = 8;
-    public int MaxFps { get; set; } = 60;
+    public int MaxFps { get; set; } = 30;
     public InputMethodPreference InputMethod { get; set; } = InputMethodPreference.Scrcpy;
     /// <summary>Registers a virtual UHID physical keyboard over scrcpy so Android suppresses the soft on-screen keyboard.</summary>
     public bool SuppressSoftKeyboard { get; set; }
@@ -75,7 +75,6 @@ public sealed class MirrorSettings
     public bool HighQualityScaling { get; set; } = true;
     public bool ShowTouches { get; set; }
     public bool StayAwake { get; set; } = true;
-    public bool OpenMirrorOnConnect { get; set; } = true;
 }
 
 public sealed class AutomationSettings

@@ -25,7 +25,7 @@ public sealed record ScrcpyServerOptions
     public int MaxSize { get; init; } = 1280;
 
     public int VideoBitRate { get; init; } = DefaultVideoBitRate;
-    public int MaxFps { get; init; } = 60;
+    public int MaxFps { get; init; } = 30;
     public bool StayAwake { get; init; } = true;
     public bool ShowTouches { get; init; }
     public bool PowerOffOnClose { get; init; }

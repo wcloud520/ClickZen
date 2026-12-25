@@ -372,10 +372,15 @@ public sealed class McpBackend : IClickZenBackend
                     throw new McpToolException($"{entry.Serial} is {entry.Info.State.ToString().ToLowerInvariant()} (adb). Check the USB debugging authorization on the device.");
                 }
 
-                await _hub.ConnectAsync(entry, ct);
+                // Keep the picture alive briefly after the call; auto-release when idle.
+                _ = await entry.AcquireFramesAsync(ct, TimeSpan.FromSeconds(30));
                 return true;
             });
             frames = await OnUi(() => entry.Frames);
+        }
+        else
+        {
+            await OnUi(() => { _ = entry.AcquireFrames(TimeSpan.FromSeconds(30)); });
         }
 
         if (frames is null)

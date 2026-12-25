@@ -131,6 +131,23 @@ public sealed partial class DeviceEntry : ObservableObject
     /// <summary>Handle of the window captured last (preferred when matching again).</summary>
     internal nint LastWindowHandle { get; set; }
 
+    /// <summary>Owner that provides on-demand video streams (set by <see cref="DeviceHub"/>).</summary>
+    internal DeviceHub? Hub { get; set; }
+
+    /// <summary>Requests a live video/window-capture stream while the returned lease is held.</summary>
+    public IDisposable AcquireFrames(TimeSpan? autoReleaseAfter = null) =>
+        Hub?.AcquireFrames(this, autoReleaseAfter) ?? NoopDisposable.Instance;
+
+    /// <summary>Requests a live stream, waits until it is available, and returns its lease.</summary>
+    public Task<IDisposable> AcquireFramesAsync(CancellationToken ct = default, TimeSpan? autoReleaseAfter = null) =>
+        Hub?.AcquireFramesAsync(this, ct, autoReleaseAfter) ?? Task.FromResult<IDisposable>(NoopDisposable.Instance);
+
+    private sealed class NoopDisposable : IDisposable
+    {
+        public static readonly NoopDisposable Instance = new();
+        public void Dispose() { }
+    }
+
     /// <summary>Live input for a mirror view showing this device; null when it cannot take input yet.</summary>
     public IMirrorInput? CreateMirrorInput() =>
         Session is { } s ? new ScrcpyMirrorInput(s.Injector)
@@ -241,6 +258,9 @@ public sealed partial class DeviceHub : ObservableObject, IAsyncDisposable
     public partial string? StartupError { get; set; }
 
     public AdbService Adb => _adb;
+
+    private readonly Lock _leaseLock = new();
+    private readonly Dictionary<DeviceEntry, int> _frameLeases = new();
 
     partial void OnCurrentChanged(DeviceEntry? oldValue, DeviceEntry? newValue)
     {
@@ -584,6 +604,194 @@ public sealed partial class DeviceHub : ObservableObject, IAsyncDisposable
         }
     }
 
+    /// <summary>True while at least one consumer holds a frame lease for this device.</summary>
+    internal bool HasFrameLease(DeviceEntry entry)
+    {
+        lock (_leaseLock)
+        {
+            return _frameLeases.ContainsKey(entry);
+        }
+    }
+
+    /// <summary>Starts the live picture on demand and returns a lease that stops it when disposed.</summary>
+    internal IDisposable AcquireFrames(DeviceEntry entry, TimeSpan? autoReleaseAfter = null)
+    {
+        var lease = AddFrameLease(entry, autoReleaseAfter);
+        if (lease.IsFirst)
+        {
+            Ui(() => { _ = StartVideoQuietlyAsync(entry); });
+        }
+
+        return lease;
+    }
+
+    /// <summary>Starts the live picture on demand, waits until it is available, and returns its lease.</summary>
+    internal async Task<IDisposable> AcquireFramesAsync(DeviceEntry entry, CancellationToken ct = default, TimeSpan? autoReleaseAfter = null)
+    {
+        var lease = AddFrameLease(entry, autoReleaseAfter);
+        try
+        {
+            await StartVideoAsync(entry, ct);
+            return lease;
+        }
+        catch
+        {
+            lease.Dispose();
+            throw;
+        }
+    }
+
+    private FrameLease AddFrameLease(DeviceEntry entry, TimeSpan? autoReleaseAfter)
+    {
+        lock (_leaseLock)
+        {
+            _frameLeases.TryGetValue(entry, out var count);
+            _frameLeases[entry] = count + 1;
+            return new FrameLease(this, entry, count == 0, autoReleaseAfter);
+        }
+    }
+
+    private void ReleaseFrames(DeviceEntry entry)
+    {
+        bool last;
+        lock (_leaseLock)
+        {
+            if (!_frameLeases.TryGetValue(entry, out var count))
+            {
+                return;
+            }
+
+            count--;
+            if (count <= 0)
+            {
+                _frameLeases.Remove(entry);
+                last = true;
+            }
+            else
+            {
+                _frameLeases[entry] = count;
+                last = false;
+            }
+        }
+
+        if (last)
+        {
+            Ui(() => { _ = StopVideoQuietlyAsync(entry); });
+        }
+    }
+
+    private async Task StartVideoAsync(DeviceEntry entry, CancellationToken ct)
+    {
+        if (entry.IsWindow)
+        {
+            await StartWindowAsync(entry, ct);
+        }
+        else
+        {
+            await ConnectAsync(entry, ct);
+        }
+    }
+
+    private async Task StartVideoQuietlyAsync(DeviceEntry entry)
+    {
+        try
+        {
+            await StartVideoAsync(entry, CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            _log.LogWarning(ex, "Could not start the live picture of {Name}", entry.Info.DisplayName);
+            entry.SessionError = ex.Message;
+        }
+    }
+
+    private async Task StopVideoQuietlyAsync(DeviceEntry entry)
+    {
+        // Debounce quick view switches so the stream is not torn down and rebuilt immediately.
+        try
+        {
+            await Task.Delay(400);
+        }
+        catch
+        {
+            return;
+        }
+
+        if (HasFrameLease(entry) || !Devices.Contains(entry))
+        {
+            return;
+        }
+
+        try
+        {
+            if (entry.IsWindow)
+            {
+                await StopWindowAsync(entry);
+            }
+            else
+            {
+                await DisconnectAsync(entry);
+            }
+        }
+        catch (Exception ex)
+        {
+            _log.LogDebug(ex, "Could not stop the live picture of {Name}", entry.Info.DisplayName);
+        }
+    }
+
+    private sealed class FrameLease : IDisposable
+    {
+        private readonly DeviceHub _hub;
+        private readonly DeviceEntry _entry;
+        private readonly CancellationTokenSource? _expiry;
+        private int _disposed;
+
+        public FrameLease(DeviceHub hub, DeviceEntry entry, bool isFirst, TimeSpan? autoReleaseAfter)
+        {
+            _hub = hub;
+            _entry = entry;
+            IsFirst = isFirst;
+            if (autoReleaseAfter is { } ttl)
+            {
+                _expiry = new CancellationTokenSource();
+                _ = ExpireAsync(ttl, _expiry.Token);
+            }
+        }
+
+        public bool IsFirst { get; }
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref _disposed, 1) != 0)
+            {
+                return;
+            }
+
+            try
+            {
+                _expiry?.Cancel();
+            }
+            catch (ObjectDisposedException)
+            {
+            }
+
+            _expiry?.Dispose();
+            _hub.ReleaseFrames(_entry);
+        }
+
+        private async Task ExpireAsync(TimeSpan ttl, CancellationToken ct)
+        {
+            try
+            {
+                await Task.Delay(ttl, ct);
+                Dispose();
+            }
+            catch (OperationCanceledException)
+            {
+            }
+        }
+    }
+
     public async Task DisconnectAsync(DeviceEntry entry)
     {
         if (entry.IsWindow)
@@ -649,16 +857,12 @@ public sealed partial class DeviceHub : ObservableObject, IAsyncDisposable
             var existing = Devices.FirstOrDefault(e => !e.IsWindow && e.Serial == info.Serial);
             if (existing is null)
             {
-                var entry = new DeviceEntry(info);
+                var entry = new DeviceEntry(info) { Hub = this };
                 Devices.Add(entry);
                 Current ??= entry;
                 if (info.State == DeviceAdbState.Online)
                 {
                     _ = RefreshActiveDisplayQuietlyAsync(entry);
-                    if (_settings.Current.Mirror.OpenMirrorOnConnect)
-                    {
-                        _ = ConnectQuietlyAsync(entry);
-                    }
                 }
             }
             else if (existing.Info != info)
@@ -673,10 +877,6 @@ public sealed partial class DeviceHub : ObservableObject, IAsyncDisposable
                 if (cameOnline)
                 {
                     _ = RefreshActiveDisplayQuietlyAsync(existing);
-                    if (_settings.Current.Mirror.OpenMirrorOnConnect)
-                    {
-                        _ = ConnectQuietlyAsync(existing);
-                    }
                 }
             }
         }
@@ -696,19 +896,6 @@ public sealed partial class DeviceHub : ObservableObject, IAsyncDisposable
         }
     }
 
-    private async Task ConnectQuietlyAsync(DeviceEntry entry)
-    {
-        try
-        {
-            await ConnectAsync(entry);
-        }
-        catch (Exception ex)
-        {
-            _log.LogWarning(ex, "Could not start mirroring for {Serial}", entry.Serial);
-            entry.SessionError = ex.Message;
-        }
-    }
-
     private void Ui(Action action)
     {
         if (_ui is null || _ui.HasThreadAccess)
@@ -724,6 +911,11 @@ public sealed partial class DeviceHub : ObservableObject, IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         _settings.Changed -= OnSettingsChanged;
+        lock (_leaseLock)
+        {
+            _frameLeases.Clear();
+        }
+
         _windowMonitor?.Cancel();
         _displayMonitor?.Cancel();
         foreach (var e in Devices.ToList())

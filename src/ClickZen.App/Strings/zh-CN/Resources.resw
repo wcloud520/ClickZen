@@ -345,7 +345,6 @@
   <data name="Auto_ClearLog.ToolTipService.ToolTip" xml:space="preserve"><value>清空运行日志</value></data>
   <data name="Auto_TargetCurrent" xml:space="preserve"><value>当前设备</value></data>
   <data name="Auto_TargetCount" xml:space="preserve"><value>{0} 台设备</value></data>
-  <data name="Auto_TargetNotMirroring" xml:space="preserve"><value>{0}（未投屏）</value></data>
   <data name="Auto_NoTarget" xml:space="preserve"><value>没有可运行的设备。请先连接设备并开始投屏。</value></data>
   <data name="Auto_DeviceNotMirroring" xml:space="preserve"><value>设备未在投屏，无法取得画面。</value></data>
   <data name="Auto_NothingToRun" xml:space="preserve"><value>方案中没有任务。</value></data>
@@ -765,7 +764,6 @@
   <data name="Settings_Mirror_HighQualityScaling" xml:space="preserve"><value>高质量缩放</value></data>
   <data name="Settings_Mirror_ShowTouches" xml:space="preserve"><value>显示触点</value></data>
   <data name="Settings_Mirror_StayAwake" xml:space="preserve"><value>保持常亮</value></data>
-  <data name="Settings_Mirror_OpenMirrorOnConnect" xml:space="preserve"><value>连接后打开投屏</value></data>
   <data name="Settings_Automation_DefaultCheckIntervalMs" xml:space="preserve"><value>检测间隔（ms）</value></data>
   <data name="Settings_Automation_DefaultPositionJitterDp" xml:space="preserve"><value>位置随机偏移（dp）</value></data>
   <data name="Settings_Automation_DefaultDelayJitterPercent" xml:space="preserve"><value>延迟随机化（%）</value></data>

@@ -20,7 +20,6 @@ Settings_Devices_SuppressSoftKeyboard	抑制手机软键盘弹出（UHID 外接�
 Settings_Mirror_HighQualityScaling	高质量缩放	High-quality scaling
 Settings_Mirror_ShowTouches	显示触点	Show touches
 Settings_Mirror_StayAwake	保持常亮	Stay awake
-Settings_Mirror_OpenMirrorOnConnect	连接后打开投屏	Open mirror on connection
 Settings_Automation_DefaultCheckIntervalMs	检测间隔（ms）	Check interval (ms)
 Settings_Automation_DefaultPositionJitterDp	位置随机偏移（dp）	Position jitter (dp)
 Settings_Automation_DefaultDelayJitterPercent	延迟随机化（%）	Delay jitter (%)

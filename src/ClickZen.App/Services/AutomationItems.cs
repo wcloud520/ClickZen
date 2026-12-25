@@ -106,6 +106,9 @@ public sealed partial class DeviceRun : ObservableObject
 
     public string Label { get; }
 
+    /// <summary>On-demand video lease, released when this run ends.</summary>
+    internal IDisposable? FrameLease { get; set; }
+
     [ObservableProperty]
     public partial EngineState State { get; set; }
 

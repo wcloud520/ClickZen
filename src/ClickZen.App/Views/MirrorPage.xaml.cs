@@ -28,6 +28,7 @@ public sealed partial class MirrorPage : Page
     private readonly SettingsService _settings;
     private readonly DispatcherTimer _infoTimer = new() { Interval = TimeSpan.FromMilliseconds(500) };
     private DeviceEntry? _entry;
+    private IDisposable? _lease;
 
     public MirrorPage()
     {
@@ -76,10 +77,13 @@ public sealed partial class MirrorPage : Page
             _entry.PropertyChanged -= OnEntryChanged;
         }
 
+        _lease?.Dispose();
+        _lease = null;
         _entry = entry;
         if (_entry is not null)
         {
             _entry.PropertyChanged += OnEntryChanged;
+            _lease = _entry.AcquireFrames();
         }
 
         Mirror.Show(_entry);
@@ -322,7 +326,7 @@ public sealed partial class MirrorPage : Page
 
     private void OnPopOut(object sender, RoutedEventArgs e)
     {
-        if (_entry?.Frames is null)
+        if (_entry is null)
         {
             ShowInfo(DeviceUi.PlaceholderText(_entry), InfoBarSeverity.Warning);
             return;

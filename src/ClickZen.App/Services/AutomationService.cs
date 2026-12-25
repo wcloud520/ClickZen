@@ -604,6 +604,7 @@ public sealed partial class AutomationService : ObservableObject, IDisposable
             var run = new DeviceRun(entry, Label(entry));
             try
             {
+                run.FrameLease = await entry.AcquireFramesAsync(CancellationToken.None);
                 var (scheme, engine) = await CreateEngineAsync(entry, run.Label, CancellationToken.None);
                 run.Scheme = scheme;
                 run.Engine = engine;
@@ -717,6 +718,8 @@ public sealed partial class AutomationService : ObservableObject, IDisposable
                 var label = Label(entry);
                 try
                 {
+                    // Keep the picture alive across consecutive single steps; auto-release when idle.
+                    _ = await entry.AcquireFramesAsync(stepCts.Token, TimeSpan.FromSeconds(60));
                     if (!_stepEngines.TryGetValue(entry.Serial, out var step) || step.Version != _editVersion)
                     {
                         _matcher.ClearCache();
@@ -870,6 +873,12 @@ public sealed partial class AutomationService : ObservableObject, IDisposable
 
     private void OnRunEnded(DeviceRun run)
     {
+        if (run.FrameLease is { } lease)
+        {
+            run.FrameLease = null;
+            lease.Dispose();
+        }
+
         if (run.Cts is { } cts)
         {
             run.Cts = null;
@@ -929,6 +938,9 @@ public sealed partial class AutomationService : ObservableObject, IDisposable
             {
                 // Already finished.
             }
+
+            run.FrameLease?.Dispose();
+            run.FrameLease = null;
         }
     }
 }

@@ -345,7 +345,6 @@
   <data name="Auto_ClearLog.ToolTipService.ToolTip" xml:space="preserve"><value>Clear the run log</value></data>
   <data name="Auto_TargetCurrent" xml:space="preserve"><value>Current device</value></data>
   <data name="Auto_TargetCount" xml:space="preserve"><value>{0} devices</value></data>
-  <data name="Auto_TargetNotMirroring" xml:space="preserve"><value>{0} (not mirroring)</value></data>
   <data name="Auto_NoTarget" xml:space="preserve"><value>No device to run on. Connect a device and start mirroring first.</value></data>
   <data name="Auto_DeviceNotMirroring" xml:space="preserve"><value>The device is not mirroring, so there is no picture.</value></data>
   <data name="Auto_NothingToRun" xml:space="preserve"><value>The scheme has no tasks.</value></data>
@@ -765,7 +764,6 @@
   <data name="Settings_Mirror_HighQualityScaling" xml:space="preserve"><value>High-quality scaling</value></data>
   <data name="Settings_Mirror_ShowTouches" xml:space="preserve"><value>Show touches</value></data>
   <data name="Settings_Mirror_StayAwake" xml:space="preserve"><value>Stay awake</value></data>
-  <data name="Settings_Mirror_OpenMirrorOnConnect" xml:space="preserve"><value>Open mirror on connection</value></data>
   <data name="Settings_Automation_DefaultCheckIntervalMs" xml:space="preserve"><value>Check interval (ms)</value></data>
   <data name="Settings_Automation_DefaultPositionJitterDp" xml:space="preserve"><value>Position jitter (dp)</value></data>
   <data name="Settings_Automation_DefaultDelayJitterPercent" xml:space="preserve"><value>Delay jitter (%)</value></data>

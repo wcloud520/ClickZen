@@ -10,10 +10,12 @@ namespace ClickZen.App.Shell;
 public sealed partial class MirrorWindow : Window
 {
     private readonly DeviceEntry _entry;
+    private readonly IDisposable _lease;
 
     public MirrorWindow(DeviceEntry entry)
     {
         _entry = entry;
+        _lease = entry.AcquireFrames();
         InitializeComponent();
         Title = entry.Info.DisplayName;
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "ClickZen.ico"));
@@ -48,6 +50,7 @@ public sealed partial class MirrorWindow : Window
         Closed += (_, _) =>
         {
             entry.PropertyChanged -= OnEntryChanged;
+            _lease.Dispose();
             Mirror.Show(null);
         };
     }

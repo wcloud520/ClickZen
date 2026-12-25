@@ -28,7 +28,7 @@ public sealed record ScrcpySessionOptions
     public int DisplayId { get; init; }
     public int MaxSize { get; init; } = 1280;
     public int VideoBitRate { get; init; } = 8_000_000;
-    public int MaxFps { get; init; } = 60;
+    public int MaxFps { get; init; } = 30;
     public bool StayAwake { get; init; } = true;
     public bool ShowTouches { get; init; }
     public bool SuppressSoftKeyboard { get; init; }

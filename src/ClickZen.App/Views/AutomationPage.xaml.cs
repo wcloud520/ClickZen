@@ -3,6 +3,7 @@ using System.Globalization;
 using ClickZen.App.Controls;
 using ClickZen.App.Services;
 using ClickZen.Core.Automation;
+using ClickZen.Core.Devices;
 using ClickZen.Core.Geometry;
 using ClickZen.Device.Scrcpy;
 using Microsoft.Extensions.DependencyInjection;
@@ -31,6 +32,7 @@ public sealed partial class AutomationPage : Page, IAutomationEditorHost
     private ScrollViewer? _logScroll;
     private bool _followLogTail = true;
     private DeviceEntry? _entry;
+    private IDisposable? _benchLease;
     private TaskItem? _dragged;
     private bool _summariesStale;
     private bool _syncingInterval;
@@ -158,10 +160,13 @@ public sealed partial class AutomationPage : Page, IAutomationEditorHost
             _entry.PropertyChanged -= OnEntryChanged;
         }
 
+        _benchLease?.Dispose();
+        _benchLease = null;
         _entry = entry;
         if (_entry is not null)
         {
             _entry.PropertyChanged += OnEntryChanged;
+            _benchLease = _entry.AcquireFrames();
         }
 
         Bench.Source = _entry?.Frames;
@@ -813,9 +818,9 @@ private void OnTaskOrientationChanged(AutomationTask task)
         {
             var item = new ToggleMenuFlyoutItem
             {
-                Text = d.Frames is null ? _loc.Format("Auto_TargetNotMirroring", d.Info.DisplayName) : d.Info.DisplayName,
+                Text = d.Info.DisplayName,
                 IsChecked = Service.TargetSerials.Contains(d.Serial),
-                IsEnabled = d.Frames is not null,
+                IsEnabled = d.IsWindow || d.Info.State == DeviceAdbState.Online,
             };
             var serial = d.Serial;
             item.Click += (s, _) =>
