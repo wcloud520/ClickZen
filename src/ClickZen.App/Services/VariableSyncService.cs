@@ -4,6 +4,7 @@ using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
 using ClickZen.Core.Automation;
+using ClickZen.Core.Persistence;
 using ClickZen.Core.Settings;
 using ClickZen.Core.Variables;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -23,17 +24,42 @@ public sealed partial class VariableSyncService : ObservableObject, IAsyncDispos
     private readonly VariableStore _globals;
     private readonly ILogger<VariableSyncService> _log;
     private readonly ILoggerFactory _loggers;
+    private readonly JsonFileStore<DeclaredVariablesDocument> _declaredStore;
     private readonly Dictionary<string, SyncDirection> _directions = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, VariableDefinition> _scriptDeclared = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _schemeNames = new(StringComparer.Ordinal);
     private readonly Lock _lock = new();
     private VariableSyncServer? _server;
     private DispatcherQueue? _ui;
 
-    public VariableSyncService(SettingsService settings, VariableStore globals, ILoggerFactory loggers)
+    private const int MaxScriptDeclared = 256;
+
+    public VariableSyncService(AppPaths paths, SettingsService settings, VariableStore globals, ILoggerFactory loggers)
     {
         _settings = settings;
         _globals = globals;
         _loggers = loggers;
         _log = loggers.CreateLogger<VariableSyncService>();
+        _declaredStore = new JsonFileStore<DeclaredVariablesDocument>(Path.Combine(paths.Root, "declared-variables.json"), _log);
+
+        foreach (var def in _declaredStore.Load().Variables)
+        {
+            if (string.IsNullOrWhiteSpace(def.Name) || !VariableDeclaration.IsValidName(def.Name))
+            {
+                continue;
+            }
+
+            _scriptDeclared[def.Name] = def;
+            if (def.Sync != SyncDirection.None)
+            {
+                _directions[def.Name] = def.Sync;
+            }
+
+            if (!_globals.Contains(def.Name))
+            {
+                _globals.Declare(def.Name, def.Type, def.Initial.ConvertTo(def.Type));
+            }
+        }
     }
 
     /// <summary>Variables shared by every device run; the sync server exposes this store.</summary>
@@ -91,14 +117,32 @@ public sealed partial class VariableSyncService : ObservableObject, IAsyncDispos
     /// </summary>
     public void ApplyScheme(Scheme? scheme)
     {
+        VariableDefinition[] scriptDefs;
         lock (_lock)
         {
+            _schemeNames.Clear();
             _directions.Clear();
             foreach (var def in scheme?.Variables ?? [])
             {
-                if (!string.IsNullOrWhiteSpace(def.Name) && def.Sync != SyncDirection.None)
+                if (string.IsNullOrWhiteSpace(def.Name))
+                {
+                    continue;
+                }
+
+                _schemeNames.Add(def.Name);
+                if (def.Sync != SyncDirection.None)
                 {
                     _directions[def.Name] = def.Sync;
+                }
+            }
+
+            // Script-declared variables fill the gaps; explicit scheme declarations always win.
+            scriptDefs = _scriptDeclared.Values.ToArray();
+            foreach (var def in scriptDefs)
+            {
+                if (def.Sync != SyncDirection.None)
+                {
+                    _directions.TryAdd(def.Name, def.Sync);
                 }
             }
         }
@@ -111,7 +155,98 @@ public sealed partial class VariableSyncService : ObservableObject, IAsyncDispos
             }
         }
 
+        foreach (var def in scriptDefs)
+        {
+            if (!_globals.Contains(def.Name))
+            {
+                _globals.Declare(def.Name, def.Type, def.Initial.ConvertTo(def.Type));
+            }
+        }
+
         DirectionsChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>
+    /// Handles a client's <c>declare</c> request. Declarations are persisted independently of schemes,
+    /// are idempotent (existing values are never overwritten), and cannot bypass an explicit scheme setting.
+    /// Returns null on success or an error code for the client.
+    /// </summary>
+    private string? DeclareFromClient(VariableDeclaration req)
+    {
+        lock (_lock)
+        {
+            // A name explicitly declared in the scheme with sync disabled must not be opened by a script.
+            if (_schemeNames.Contains(req.Name) && !_directions.ContainsKey(req.Name))
+            {
+                return "read_only";
+            }
+
+            if (_directions.TryGetValue(req.Name, out var dir) && dir is SyncDirection.None or SyncDirection.Send)
+            {
+                return "read_only";
+            }
+
+            if (_scriptDeclared.TryGetValue(req.Name, out var existing))
+            {
+                if (existing.Type != req.Type)
+                {
+                    return "conflict";
+                }
+
+                if (existing.Sync != req.Sync)
+                {
+                    existing.Sync = req.Sync;
+                    _directions[req.Name] = req.Sync;
+                    SaveDeclared();
+                }
+
+                return null;
+            }
+
+            if (_globals.DeclaredType(req.Name) is { } declaredType && declaredType != req.Type)
+            {
+                return "conflict";
+            }
+
+            if (_directions.ContainsKey(req.Name))
+            {
+                // Already declared by the scheme with a compatible type: no-op, keep its value.
+                return null;
+            }
+
+            if (_scriptDeclared.Count >= MaxScriptDeclared)
+            {
+                return "limit";
+            }
+
+            var def = new VariableDefinition
+            {
+                Name = req.Name,
+                Type = req.Type,
+                Initial = req.Initial,
+                Scope = VariableScope.Global,
+                Sync = req.Sync,
+            };
+            _scriptDeclared[req.Name] = def;
+            _directions[req.Name] = req.Sync;
+            if (!_globals.Contains(req.Name))
+            {
+                _globals.Declare(req.Name, req.Type, req.Initial.ConvertTo(req.Type));
+            }
+
+            SaveDeclared();
+        }
+
+        DirectionsChanged?.Invoke(this, EventArgs.Empty);
+        return null;
+    }
+
+    private void SaveDeclared()
+    {
+        _declaredStore.Save(new DeclaredVariablesDocument
+        {
+            Variables = _scriptDeclared.Values.ToList(),
+        });
     }
 
     // ------------------------------------------------------------------ token
@@ -196,7 +331,7 @@ public sealed partial class VariableSyncService : ObservableObject, IAsyncDispos
             Port = s.Port,
             Token = Token,
             MaxClients = Math.Max(1, s.MaxClients),
-        }, _loggers.CreateLogger<VariableSyncServer>());
+        }, _loggers.CreateLogger<VariableSyncServer>(), DeclareFromClient);
         try
         {
             server.Start();
@@ -272,4 +407,10 @@ public sealed partial class VariableSyncService : ObservableObject, IAsyncDispos
     }
 
     public async ValueTask DisposeAsync() => await StopAsync();
+}
+
+/// <summary>Persisted global variables declared by sync clients through the declare protocol.</summary>
+public sealed class DeclaredVariablesDocument
+{
+    public List<VariableDefinition> Variables { get; set; } = [];
 }

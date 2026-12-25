@@ -37,6 +37,15 @@ public sealed record VariableSyncOptions
 /// <summary>A connected client as shown in the UI.</summary>
 public sealed record VariableSyncClientInfo(int Id, string Name, EndPoint? RemoteEndPoint, DateTimeOffset ConnectedAt, IReadOnlyCollection<string> Subscriptions);
 
+/// <summary>A global variable declaration requested by a client via the <c>declare</c> message.</summary>
+public sealed record VariableDeclaration(string Name, VariableType Type, VariableValue Initial, SyncDirection Sync)
+{
+    public static bool IsValidName(string name) =>
+        name.Length is >= 1 and <= 64 &&
+        (char.IsAsciiLetter(name[0]) || name[0] == '_') &&
+        name.All(c => char.IsAsciiLetterOrDigit(c) || c == '_');
+}
+
 /// <summary>
 /// Line-delimited JSON over TCP (protocol 2, see docs/variable-sync-protocol.md). Exposes a
 /// <see cref="VariableStore"/> to other programs: clients read and write variables and get pushed
@@ -50,6 +59,7 @@ public sealed class VariableSyncServer : IAsyncDisposable
 
     private readonly VariableStore _store;
     private readonly Func<string, SyncDirection> _direction;
+    private readonly Func<VariableDeclaration, string?>? _declare;
     private readonly VariableSyncOptions _options;
     private readonly ILogger _log;
     private readonly ConcurrentDictionary<int, Client> _clients = new();
@@ -59,10 +69,13 @@ public sealed class VariableSyncServer : IAsyncDisposable
     private int _nextId;
 
     /// <param name="direction">Sync direction of a variable name (None hides it).</param>
-    public VariableSyncServer(VariableStore store, Func<string, SyncDirection> direction, VariableSyncOptions options, ILogger? log = null)
+    /// <param name="declare">Optional handler for <c>declare</c> requests; returns null on success or an error code.</param>
+    public VariableSyncServer(VariableStore store, Func<string, SyncDirection> direction, VariableSyncOptions options,
+        ILogger? log = null, Func<VariableDeclaration, string?>? declare = null)
     {
         _store = store;
         _direction = direction;
+        _declare = declare;
         _options = options;
         _log = log ?? NullLogger.Instance;
     }
@@ -424,6 +437,44 @@ public sealed class VariableSyncServer : IAsyncDisposable
                     break;
                 }
 
+                case "declare":
+                {
+                    if (_declare is null)
+                    {
+                        await client.SendAsync(Encode(w => WriteError(w, id, "not_supported", "Variable declaration is not enabled.")));
+                        break;
+                    }
+
+                    if (!TryParseDeclaration(root, out var decl, out var err))
+                    {
+                        await client.SendAsync(Encode(w => WriteError(w, id, "bad_request", err!)));
+                        break;
+                    }
+
+                    string? code;
+                    try
+                    {
+                        code = _declare(decl!);
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                    {
+                        _log.LogWarning(ex, "Failed to persist declaration of {Variable}", decl!.Name);
+                        code = "internal_error";
+                    }
+
+                    if (code is not null)
+                    {
+                        await client.SendAsync(Encode(w => WriteError(w, id, code, $"Cannot declare variable '{decl!.Name}': {code}.")));
+                    }
+                    else
+                    {
+                        _log.LogInformation("Sync client {Name} declared variable {Variable}", client.Name, decl!.Name);
+                        await client.SendAsync(Encode(w => WriteOk(w, id)));
+                    }
+
+                    break;
+                }
+
                 case "subscribe":
                 case "unsubscribe":
                 {
@@ -518,6 +569,60 @@ public sealed class VariableSyncServer : IAsyncDisposable
     }
 
     // ------------------------------------------------------------------ JSON helpers
+
+    private static bool TryParseDeclaration(JsonElement root, out VariableDeclaration? decl, out string? error)
+    {
+        decl = null;
+        error = null;
+
+        var name = GetString(root, "name");
+        if (string.IsNullOrEmpty(name) || !VariableDeclaration.IsValidName(name))
+        {
+            error = "declare needs a valid name (letters, digits or '_', up to 64 chars, not starting with a digit).";
+            return false;
+        }
+
+        VariableType type;
+        var typeName = GetString(root, "var_type");
+        if (typeName is not null)
+        {
+            switch (typeName.ToUpperInvariant())
+            {
+                case "INT": type = VariableType.Int; break;
+                case "DOUBLE": type = VariableType.Double; break;
+                case "BOOL": type = VariableType.Bool; break;
+                case "STRING": type = VariableType.String; break;
+                default:
+                    error = $"Unknown var_type '{typeName}' (use int, double, bool or string).";
+                    return false;
+            }
+        }
+        else if (root.TryGetProperty("initial", out var inferred) && inferred.ValueKind is not (JsonValueKind.Null or JsonValueKind.Undefined))
+        {
+            type = VariableValue.FromJson(inferred).Type;
+        }
+        else
+        {
+            type = VariableType.String;
+        }
+
+        var initial = root.TryGetProperty("initial", out var initElement)
+            ? VariableValue.FromJson(initElement).ConvertTo(type)
+            : VariableValue.Default(type);
+
+        SyncDirection sync;
+        switch ((GetString(root, "sync") ?? "receive").ToUpperInvariant())
+        {
+            case "RECEIVE": sync = SyncDirection.Receive; break;
+            case "BOTH": sync = SyncDirection.Both; break;
+            default:
+                error = "sync must be 'receive' or 'both'.";
+                return false;
+        }
+
+        decl = new VariableDeclaration(name, type, initial, sync);
+        return true;
+    }
 
     private static bool TryParse(ReadOnlySequence<byte> line, out JsonDocument doc)
     {

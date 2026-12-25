@@ -102,6 +102,24 @@ ClickZen 可以把自动化方案中的变量通过 TCP 共享给其他程序：
 
 `value` 可以是数字、字符串或布尔值。变量不接受写入时回复 `read_only` 错误；缺少字段时回复 `bad_request`。
 
+### declare —— 声明全局变量
+
+```json
+{"type":"declare","name":"today","var_type":"string","initial":"","sync":"receive","id":3}
+→ {"type":"ok","id":3}
+```
+
+客户端可借此自动创建 Global 作用域变量，无需先在变量页手动声明。脚本声明的变量独立持久化在 `%LocalAppData%\ClickZen\declared-variables.json`，重启 ClickZen 或切换方案后依然有效。
+
+| 字段 | 说明 |
+|---|---|
+| `name` | 必填，1–64 字符，字母或下划线开头，仅含字母、数字、下划线。 |
+| `var_type` | `int` / `double` / `bool` / `string`；省略时按 `initial` 推断，两者都省略则默认 `string`。 |
+| `initial` | 可选，仅首次声明时生效；默认按类型取 `0` / `0.0` / `false` / `""`。 |
+| `sync` | `receive`（默认，只写）或 `both`（可读可写）。 |
+
+声明是**幂等**的：同名变量已存在且类型兼容时返回 `ok`，不会覆盖已有值或类型。若用户已在方案中显式声明该变量且同步方向为「不同步」或「发送」，脚本不能借此提权，会返回 `read_only`；类型不一致返回 `conflict`；字段不合法返回 `bad_request`；服务端未启用声明返回 `not_supported`；超过 256 个脚本声明变量返回 `limit`。声明成功后即可用 `set` 写入（Receive/Both 方向）。
+
 ### subscribe / unsubscribe —— 订阅变化
 
 ```json
@@ -140,7 +158,7 @@ ClickZen 可以把自动化方案中的变量通过 TCP 共享给其他程序：
 {"type":"error","id":3,"code":"read_only","message":"Variable 'status' does not accept writes."}
 ```
 
-握手之后的错误（`not_found`、`read_only`、`bad_request`、`bad_json`、`unknown_type`）不会断开连接；`timeout`、`too_large` 会断开。
+握手之后的错误（`not_found`、`read_only`、`bad_request`、`bad_json`、`unknown_type`、`not_supported`、`conflict`、`limit`、`internal_error`）不会断开连接；`timeout`、`too_large` 会断开。
 
 ## 示例客户端
 

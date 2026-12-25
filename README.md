@@ -70,7 +70,7 @@ adb、scrcpy-server 和 FFmpeg 均已随程序附带，无需另外安装。
 
 ### 变量同步
 
-变量页管理变量声明、实时值、同步方向以及 TCP 服务端。设置端口并生成访问令牌，按需配置防火墙；令牌以 Windows DPAPI 加密保存。该协议不提供 TLS，不应直接暴露到公网。客户端示例、握手与消息格式见 [变量同步协议](docs/variable-sync-protocol.md)。
+变量页管理变量声明、实时值、同步方向以及 TCP 服务端。设置端口并生成访问令牌，按需配置防火墙；令牌以 Windows DPAPI 加密保存。该协议不提供 TLS，不应直接暴露到公网。客户端也可通过 `declare` 消息自动声明全局变量（幂等、不覆盖已有值）。客户端示例、握手与消息格式见 [变量同步协议](docs/variable-sync-protocol.md)。
 
 ### MCP 服务器
 

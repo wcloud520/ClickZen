@@ -216,66 +216,200 @@ public sealed class VariableSyncServerTests : IAsyncLifetime
 
         Assert.True(condition());
     }
+}
 
-    private sealed record Message(JsonElement Root)
+internal sealed record Message(JsonElement Root)
+{
+    public string? Type => Root.GetProperty("type").GetString();
+}
+
+internal sealed class TestClient : IAsyncDisposable
+{
+    private readonly TcpClient _tcp;
+    private readonly NetworkStream _stream;
+    private readonly StreamReader _reader;
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private TestClient(TcpClient tcp)
     {
-        public string? Type => Root.GetProperty("type").GetString();
+        _tcp = tcp;
+        _stream = tcp.GetStream();
+        _reader = new StreamReader(_stream, Encoding.UTF8);
     }
 
-    private sealed class TestClient : IAsyncDisposable
+    public static async Task<TestClient> ConnectAsync(int port)
     {
-        private readonly TcpClient _tcp;
-        private readonly NetworkStream _stream;
-        private readonly StreamReader _reader;
+        var tcp = new TcpClient();
+        await tcp.ConnectAsync(IPAddress.Loopback, port, Ct);
+        return new TestClient(tcp);
+    }
 
-        private TestClient(TcpClient tcp)
+    public Task WriteRawAsync(byte[] data) => _stream.WriteAsync(data, Ct).AsTask();
+
+    public async Task<Message> RequestAsync(string json)
+    {
+        await WriteRawAsync(Encoding.UTF8.GetBytes(json + "\n"));
+        return await ReadAsync();
+    }
+
+    public async Task<Message> ReadAsync()
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(5));
+        var line = await _reader.ReadLineAsync(timeout.Token) ?? throw new IOException("Connection closed.");
+        return new Message(JsonDocument.Parse(line).RootElement.Clone());
+    }
+
+    public async Task<bool> IsClosedAsync()
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(5));
+        try
         {
-            _tcp = tcp;
-            _stream = tcp.GetStream();
-            _reader = new StreamReader(_stream, Encoding.UTF8);
+            return await _reader.ReadLineAsync(timeout.Token) is null;
+        }
+        catch (IOException)
+        {
+            return true;
+        }
+    }
+
+    public ValueTask DisposeAsync()
+    {
+        _tcp.Dispose();
+        return ValueTask.CompletedTask;
+    }
+}
+
+public sealed class VariableSyncDeclareTests : IAsyncLifetime
+{
+    private readonly VariableStore _store = new();
+    private readonly Dictionary<string, SyncDirection> _directions = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, VariableDefinition> _declared = new(StringComparer.Ordinal);
+    private VariableSyncServer _server = null!;
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    public ValueTask InitializeAsync()
+    {
+        _store.Declare("score", VariableType.Int, 5);
+        _store.Set("status", "idle");
+        _directions["score"] = SyncDirection.Both;
+        _directions["status"] = SyncDirection.Send;
+        _server = Start(Declare);
+        return ValueTask.CompletedTask;
+    }
+
+    public async ValueTask DisposeAsync() => await _server.DisposeAsync();
+
+    private VariableSyncServer Start(Func<VariableDeclaration, string?>? declare = null)
+    {
+        var server = new VariableSyncServer(_store, n => _directions.GetValueOrDefault(n, SyncDirection.None),
+            new VariableSyncOptions { Port = 0, Address = IPAddress.Loopback }, declare: declare);
+        server.Start();
+        return server;
+    }
+
+    private string? Declare(VariableDeclaration req)
+    {
+        if (_directions.TryGetValue(req.Name, out var dir) && dir is SyncDirection.None or SyncDirection.Send)
+        {
+            return "read_only";
         }
 
-        public static async Task<TestClient> ConnectAsync(int port)
+        if (_declared.TryGetValue(req.Name, out var prev))
         {
-            var tcp = new TcpClient();
-            await tcp.ConnectAsync(IPAddress.Loopback, port, Ct);
-            return new TestClient(tcp);
+            return prev.Type == req.Type ? null : "conflict";
         }
 
-        public Task WriteRawAsync(byte[] data) => _stream.WriteAsync(data, Ct).AsTask();
-
-        public async Task<Message> RequestAsync(string json)
+        if (_store.DeclaredType(req.Name) is { } t && t != req.Type)
         {
-            await WriteRawAsync(Encoding.UTF8.GetBytes(json + "\n"));
-            return await ReadAsync();
+            return "conflict";
         }
 
-        public async Task<Message> ReadAsync()
+        if (_directions.ContainsKey(req.Name))
         {
-            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Ct);
-            timeout.CancelAfter(TimeSpan.FromSeconds(5));
-            var line = await _reader.ReadLineAsync(timeout.Token) ?? throw new IOException("Connection closed.");
-            return new Message(JsonDocument.Parse(line).RootElement.Clone());
+            return null;
         }
 
-        public async Task<bool> IsClosedAsync()
+        _declared[req.Name] = new VariableDefinition
         {
-            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Ct);
-            timeout.CancelAfter(TimeSpan.FromSeconds(5));
-            try
-            {
-                return await _reader.ReadLineAsync(timeout.Token) is null;
-            }
-            catch (IOException)
-            {
-                return true;
-            }
-        }
+            Name = req.Name,
+            Type = req.Type,
+            Initial = req.Initial,
+            Scope = VariableScope.Global,
+            Sync = req.Sync,
+        };
+        _directions[req.Name] = req.Sync;
+        _store.Declare(req.Name, req.Type, req.Initial.ConvertTo(req.Type));
+        return null;
+    }
 
-        public ValueTask DisposeAsync()
-        {
-            _tcp.Dispose();
-            return ValueTask.CompletedTask;
-        }
+    private async Task<TestClient> HelloAsync(VariableSyncServer? server = null)
+    {
+        var c = await TestClient.ConnectAsync((server ?? _server).Port);
+        Assert.Equal("welcome", (await c.RequestAsync("""{"type":"hello","client":"decl","protocol":2}""")).Type);
+        return c;
+    }
+
+    [Fact]
+    public async Task Declare_creates_receive_variable_and_accepts_set()
+    {
+        await using var c = await HelloAsync();
+        var reply = await c.RequestAsync("""{"type":"declare","name":"today","var_type":"string","initial":"","sync":"receive","id":1}""");
+        Assert.Equal("ok", reply.Type);
+        Assert.Equal(1, reply.Root.GetProperty("id").GetInt32());
+
+        Assert.Equal("ok", (await c.RequestAsync("""{"type":"set","name":"today","value":"2026-12-25"}""")).Type);
+        Assert.Equal("2026-12-25", _store.Get("today").AsString);
+        Assert.Equal("not_found", (await c.RequestAsync("""{"type":"get","name":"today"}""")).Root.GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public async Task Declare_with_both_is_readable_and_converts_initial()
+    {
+        await using var c = await HelloAsync();
+        var reply = await c.RequestAsync("""{"type":"declare","name":"day_of_month","initial":25,"sync":"both"}""");
+        Assert.Equal("ok", reply.Type);
+        Assert.Equal(VariableType.Int, _store.DeclaredType("day_of_month"));
+        Assert.Equal(25, (await c.RequestAsync("""{"type":"get","name":"day_of_month"}""")).Root.GetProperty("value").GetInt64());
+    }
+
+    [Fact]
+    public async Task Declare_is_idempotent_and_keeps_existing_value()
+    {
+        await using var c = await HelloAsync();
+        Assert.Equal("ok", (await c.RequestAsync("""{"type":"declare","name":"weekday","var_type":"int","initial":0}""")).Type);
+        Assert.Equal("ok", (await c.RequestAsync("""{"type":"set","name":"weekday","value":5}""")).Type);
+        Assert.Equal("ok", (await c.RequestAsync("""{"type":"declare","name":"weekday","var_type":"int","initial":99}""")).Type);
+        Assert.Equal(5, _store.Get("weekday").AsInt);
+    }
+
+    [Fact]
+    public async Task Declare_rejects_readonly_and_type_conflict()
+    {
+        await using var c = await HelloAsync();
+        Assert.Equal("read_only", (await c.RequestAsync("""{"type":"declare","name":"status","var_type":"string"}""")).Root.GetProperty("code").GetString());
+        Assert.Equal("conflict", (await c.RequestAsync("""{"type":"declare","name":"score","var_type":"string"}""")).Root.GetProperty("code").GetString());
+    }
+
+    [Theory]
+    [InlineData("""{"type":"declare","name":"1bad","var_type":"int"}""")]
+    [InlineData("""{"type":"declare","name":"$sys","var_type":"int"}""")]
+    [InlineData("""{"type":"declare","name":"ok.name","var_type":"int"}""")]
+    [InlineData("""{"type":"declare","name":"ok","var_type":"float"}""")]
+    [InlineData("""{"type":"declare","name":"ok","sync":"send"}""")]
+    public async Task Declare_rejects_bad_requests(string request)
+    {
+        await using var c = await HelloAsync();
+        Assert.Equal("bad_request", (await c.RequestAsync(request)).Root.GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public async Task Declare_without_handler_replies_not_supported()
+    {
+        await using var disabled = Start();
+        await using var c = await HelloAsync(disabled);
+        Assert.Equal("not_supported", (await c.RequestAsync("""{"type":"declare","name":"x","var_type":"int"}""")).Root.GetProperty("code").GetString());
     }
 }
