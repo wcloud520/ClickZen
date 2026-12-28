@@ -31,8 +31,10 @@ public sealed class AutomationEngineTests
         Tasks = tasks.ToList(),
     };
 
-    private AutomationEngine Engine(Scheme s, VariableStore? globals = null, Func<string, RecordingDocument?>? recordings = null) =>
-        new(s, new EngineEnvironment
+    private AutomationEngine Engine(Scheme s, VariableStore? globals = null,
+        Func<string, RecordingDocument?>? recordings = null, List<EngineLogEntry>? logs = null)
+    {
+        var engine = new AutomationEngine(s, new EngineEnvironment
         {
             Frames = _frames,
             Input = _input,
@@ -43,6 +45,13 @@ public sealed class AutomationEngineTests
             GlobalVariables = globals,
             ResolveRecording = recordings,
         });
+        if (logs is not null)
+        {
+            engine.Log += (_, e) => logs.Add(e);
+        }
+
+        return engine;
+    }
 
     private static AutomationTask Task(string name, ConditionGroup when, params AutomationAction[] then) =>
         Task(name, when, loopWait: true, then);
@@ -734,5 +743,89 @@ public sealed class AutomationEngineTests
         _input.Calls.Clear();
         await Engine(NewScheme(task)).RunAsync(Ct, maxRounds: 1);
         Assert.Equal(["x", "x"], _input.Calls.Select(x => x.Text ?? "").ToArray());
+    }
+
+    [Fact]
+    public async Task Refresh_match_taps_the_new_position_on_the_latest_frame()
+    {
+        _matcher.Visible["btn"] = new RectI(40, 60, 20, 10); // centre (50,65) → device (500,650)
+        _frames.OnWaitForNewer = f =>
+        {
+            _matcher.Visible["btn"] = new RectI(10, 20, 20, 10); // centre (20,25) → device (200,250)
+            f.SetColor(1, 2, 3);
+        };
+        var task = Task("t", Image(), loopWait: false,
+            new KeyAction(), // marks the screen touched so the next action waits for a fresh frame
+            new TapAction { Target = new Target { Kind = TargetKind.LastMatch, RefreshMatch = true } });
+
+        await Engine(NewScheme(task)).RunAsync(Ct, maxRounds: 1);
+
+        var tap = Assert.Single(_input.Calls, c => c.Kind == "tap");
+        Assert.Equal(new PointI(200, 250), tap.Point);
+        Assert.Equal(2, _matcher.Calls.Count);
+    }
+
+    [Fact]
+    public async Task Without_refresh_match_the_action_reuses_the_previous_match()
+    {
+        _matcher.Visible["btn"] = new RectI(40, 60, 20, 10);
+        _frames.OnWaitForNewer = f =>
+        {
+            _matcher.Visible["btn"] = new RectI(10, 20, 20, 10);
+            f.SetColor(1, 2, 3);
+        };
+        var task = Task("t", Image(), loopWait: false,
+            new KeyAction(),
+            new TapAction { Target = new Target { Kind = TargetKind.LastMatch } });
+
+        await Engine(NewScheme(task)).RunAsync(Ct, maxRounds: 1);
+
+        var tap = Assert.Single(_input.Calls, c => c.Kind == "tap");
+        Assert.Equal(new PointI(500, 650), tap.Point);
+        Assert.Single(_matcher.Calls);
+    }
+
+    [Fact]
+    public async Task Refresh_match_skips_the_action_when_the_image_is_no_longer_found()
+    {
+        _matcher.Visible["btn"] = new RectI(40, 60, 20, 10);
+        _frames.OnWaitForNewer = f =>
+        {
+            _matcher.Visible.Clear();
+            f.SetColor(1, 2, 3);
+        };
+        var logs = new List<EngineLogEntry>();
+        var task = Task("t", Image(), loopWait: false,
+            new KeyAction(),
+            new LongPressAction { Target = new Target { Kind = TargetKind.LastMatch, RefreshMatch = true } });
+
+        await Engine(NewScheme(task), logs: logs).RunAsync(Ct, maxRounds: 1);
+
+        Assert.DoesNotContain(_input.Calls, c => c.Kind == "tap");
+        Assert.Contains(logs, l => l.Message.Contains("re-find image", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Refresh_match_works_for_long_press_and_swipe()
+    {
+        _matcher.Visible["btn"] = new RectI(40, 60, 20, 10);
+        _frames.OnWaitForNewer = f =>
+        {
+            _matcher.Visible["btn"] = new RectI(10, 20, 20, 10); // device (200,250)
+            f.SetColor(1, 2, 3);
+        };
+        var task = Task("t", Image(), loopWait: false,
+            new KeyAction(),
+            new LongPressAction { Target = new Target { Kind = TargetKind.LastMatch, RefreshMatch = true }, DurationMs = 800 },
+            new KeyAction(),
+            new SwipeAction { From = Target.At(10, 10), To = new Target { Kind = TargetKind.LastMatch, RefreshMatch = true }, DurationMs = 300 });
+
+        await Engine(NewScheme(task)).RunAsync(Ct, maxRounds: 1);
+
+        var press = Assert.Single(_input.Calls, c => c.Kind == "tap");
+        Assert.Equal(new PointI(200, 250), press.Point);
+        Assert.True(press.DurationMs >= 800);
+        var swipe = Assert.Single(_input.Calls, c => c.Kind == "stroke");
+        Assert.Equal(new PointI(200, 250), swipe.Strokes![0][^1].Position.Round());
     }
 }

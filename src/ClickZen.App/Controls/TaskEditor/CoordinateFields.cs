@@ -206,6 +206,8 @@ internal static class CoordinateFields
                     break;
                 case TargetKind.LastMatch:
                     body.Children.Add(Ui.Hint(loc["Editor_Target_LastMatchHint"]));
+                    body.Children.Add(Ui.Check(loc["Editor_Target_RefreshMatch"], target.RefreshMatch,
+                        v => target.RefreshMatch = v, touch));
                     body.Children.Add(Point(ctx, loc["Editor_FallbackPoint"], () => target.Point, p => target.Point = p, touch));
                     break;
                 case TargetKind.RandomInArea:

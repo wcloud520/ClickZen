@@ -260,6 +260,7 @@ public sealed class AutomationEngine
         // A match found by the precondition is visible to every rule; a rule's own match only to itself.
         var preMatch = ctx.LastMatch;
         var preScore = ctx.LastScore;
+        var preMatchCondition = ctx.LastMatchCondition;
         var fired = false;
         var stopRepeats = false;
         foreach (var rule in task.Rules.Where(r => r.Enabled))
@@ -267,6 +268,7 @@ public sealed class AutomationEngine
             ct.ThrowIfCancellationRequested();
             ctx.LastMatch = preMatch;
             ctx.LastScore = preScore;
+            ctx.LastMatchCondition = preMatchCondition;
             var ruleLabel = string.IsNullOrEmpty(rule.Name) ? $"{task.Name}: rule" : $"{task.Name} / {rule.Name}";
             if (rule.LoopWait)
             {
@@ -439,6 +441,7 @@ public sealed class AutomationEngine
             // 每次重新评估；不沿用上一次的 match，避免误用坐标
             ctx.LastMatch = null;
             ctx.LastScore = 0;
+            ctx.LastMatchCondition = null;
 
             if (!TaskOrientations.RunsOn(task, _scheme.RefSize, ctx.Screen))
             {
@@ -463,6 +466,9 @@ public sealed class AutomationEngine
 
         /// <summary>Centre of the latest successful image match, in current device pixels.</summary>
         public PointI? LastMatch { get; set; }
+
+        /// <summary>The image condition that produced <see cref="LastMatch"/> (for re-finding before an action).</summary>
+        public ImageCondition? LastMatchCondition { get; set; }
 
         public double LastScore { get; set; }
         public bool TouchedScreen { get; set; }
@@ -541,10 +547,20 @@ public sealed class AutomationEngine
 
     private bool EvalImage(ImageCondition ic, EvalContext ctx)
     {
+        var found = MatchImage(ic, ctx);
+        return found is null ? !ic.ExpectFound : ic.ExpectFound ? found.Value : !found.Value;
+    }
+
+    /// <summary>
+    /// Runs the image match and stores its centre in <see cref="EvalContext.LastMatch"/> when found.
+    /// Returns null when the template or search area is invalid, otherwise whether the image was found.
+    /// </summary>
+    private bool? MatchImage(ImageCondition ic, EvalContext ctx)
+    {
         if (!_templates.TryGetValue(ic.TemplateId, out var template) || template.Png.Length == 0)
         {
             WarnOnce("tpl:" + ic.TemplateId, $"{ctx.Task.Name}: template is missing", ctx.Task.Id);
-            return !ic.ExpectFound;
+            return null;
         }
 
         var frame = ctx.Frame;
@@ -556,7 +572,7 @@ public sealed class AutomationEngine
         var frameArea = map.DeviceToFrameRect(deviceArea);
         if (frameArea.IsEmpty)
         {
-            return !ic.ExpectFound;
+            return null;
         }
 
         var scale = ((double)frame.Width / refSize.Width + (double)frame.Height / refSize.Height) / 2;
@@ -565,9 +581,10 @@ public sealed class AutomationEngine
         {
             ctx.LastMatch = map.ClampToDevice(map.FrameToDevicePoint(result.Center));
             ctx.LastScore = result.Score;
+            ctx.LastMatchCondition = ic;
         }
 
-        return ic.ExpectFound ? result.Found : !result.Found;
+        return result.Found;
     }
 
     private bool EvalColor(ColorCondition cc, EvalContext ctx)
@@ -722,6 +739,11 @@ public sealed class AutomationEngine
         {
             case TapAction tap:
             {
+                if (!await TryRefreshMatchAsync(tap.Target, ctx, ct))
+                {
+                    break;
+                }
+
                 for (var i = 0; i < Math.Max(1, tap.Count); i++)
                 {
                     var p = ResolveTarget(tap.Target, ctx, jitter: true);
@@ -737,12 +759,21 @@ public sealed class AutomationEngine
             }
 
             case LongPressAction lp:
-                await _env.Input.TapAsync(ResolveTarget(lp.Target, ctx, jitter: true), Math.Max(50, _humanizer.Duration(lp.DurationMs, h)), ct);
-                MarkTouched(ctx);
+                if (await TryRefreshMatchAsync(lp.Target, ctx, ct))
+                {
+                    await _env.Input.TapAsync(ResolveTarget(lp.Target, ctx, jitter: true), Math.Max(50, _humanizer.Duration(lp.DurationMs, h)), ct);
+                    MarkTouched(ctx);
+                }
+
                 break;
 
             case SwipeAction sw:
             {
+                if (!await TryRefreshMatchAsync(sw.From, ctx, ct) || !await TryRefreshMatchAsync(sw.To, ctx, ct))
+                {
+                    break;
+                }
+
                 var from = ResolveTarget(sw.From, ctx, jitter: true);
                 var to = ResolveTarget(sw.To, ctx, jitter: true);
                 var path = _humanizer.SwipePath(from, to, Math.Max(20, _humanizer.Duration(sw.DurationMs, h)), h);
@@ -830,6 +861,46 @@ public sealed class AutomationEngine
 
                 break;
         }
+    }
+
+    /// <summary>
+    /// Re-runs the image match that produced <see cref="EvalContext.LastMatch"/> on the latest frame.
+    /// Returns false when there is no source match or the image is no longer found, so the action is skipped.
+    /// </summary>
+    private async Task<bool> TryRefreshMatchAsync(Target t, EvalContext ctx, CancellationToken ct)
+    {
+        if (t.Kind != TargetKind.LastMatch || !t.RefreshMatch)
+        {
+            return true;
+        }
+
+        var cond = ctx.LastMatchCondition;
+        if (cond is null)
+        {
+            Emit(LogLevel.Warning, $"{ctx.Task.Name}: cannot re-find image: no recent image match", ctx.Task.Id);
+            return false;
+        }
+
+        var frame = await NextFrameAsync(ct) ?? ctx.Frame;
+        var screen = ScreenSize(frame);
+        if (TaskOrientations.Of(screen) != TaskOrientations.Of(ctx.Screen))
+        {
+            Emit(LogLevel.Warning, $"{ctx.Task.Name}: re-find image skipped (screen rotated)", ctx.Task.Id);
+            return false;
+        }
+
+        ctx.Frame = frame;
+        ctx.Screen = screen;
+        ctx.LastMatch = null;
+        ctx.LastMatchCondition = null;
+        if (MatchImage(cond, ctx) != true)
+        {
+            Emit(LogLevel.Warning, $"{ctx.Task.Name}: re-find image \"{cond.TemplateId}\" failed, action skipped", ctx.Task.Id);
+            return false;
+        }
+
+        Emit(LogLevel.Debug, $"{ctx.Task.Name}: re-found image \"{cond.TemplateId}\" at {ctx.LastMatch} (score {ctx.LastScore:F2})", ctx.Task.Id);
+        return true;
     }
 
     private void MarkTouched(EvalContext ctx)

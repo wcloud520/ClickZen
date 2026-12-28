@@ -40,6 +40,11 @@ public sealed class Target
     public RectI Area { get; set; }
     /// <summary>Offset added to the resolved point (useful with <see cref="TargetKind.LastMatch"/>).</summary>
     public PointI Offset { get; set; }
+    /// <summary>
+    /// When <see cref="Kind"/> is <see cref="TargetKind.LastMatch"/>, re-run the image match on the latest
+    /// frame before the action; false (default) reuses the previous match position.
+    /// </summary>
+    public bool RefreshMatch { get; set; }
 
     public static Target At(int x, int y) => new() { Point = new PointI(x, y) };
 }

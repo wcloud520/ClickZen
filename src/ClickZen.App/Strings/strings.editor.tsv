@@ -53,6 +53,7 @@ Editor_Target_Point	固定坐标	Fixed point
 Editor_Target_LastMatch	最近一次图像匹配位置	Last image match
 Editor_Target_RandomInArea	区域内随机位置	Random point in area
 Editor_Target_LastMatchHint	使用本规则（或前置条件）中最近一次图像匹配的中心；没有匹配时退回到下面的坐标。	Uses the centre of the latest image match in this rule (or the precondition); falls back to the point below.
+Editor_Target_RefreshMatch	重新查找图像（执行前按最新画面重新匹配，找不到则跳过该动作）	Re-find image (re-match on the latest frame before acting; skip if not found)
 Editor_Target_LastMatchShort	匹配位置	match
 Editor_Target_RandomShort	随机于 {0}	random in {0}
 # ---- Condition groups ----

@@ -413,6 +413,7 @@
   <data name="Editor_Target_LastMatch" xml:space="preserve"><value>最近一次图像匹配位置</value></data>
   <data name="Editor_Target_RandomInArea" xml:space="preserve"><value>区域内随机位置</value></data>
   <data name="Editor_Target_LastMatchHint" xml:space="preserve"><value>使用本规则（或前置条件）中最近一次图像匹配的中心；没有匹配时退回到下面的坐标。</value></data>
+  <data name="Editor_Target_RefreshMatch" xml:space="preserve"><value>重新查找图像（执行前按最新画面重新匹配，找不到则跳过该动作）</value></data>
   <data name="Editor_Target_LastMatchShort" xml:space="preserve"><value>匹配位置</value></data>
   <data name="Editor_Target_RandomShort" xml:space="preserve"><value>随机于 {0}</value></data>
   <data name="Editor_AddCondition" xml:space="preserve"><value>添加条件</value></data>
