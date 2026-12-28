@@ -31,8 +31,10 @@ public sealed class AutomationEngineTests
         Tasks = tasks.ToList(),
     };
 
-    private AutomationEngine Engine(Scheme s, VariableStore? globals = null, Func<string, RecordingDocument?>? recordings = null) =>
-        new(s, new EngineEnvironment
+    private AutomationEngine Engine(Scheme s, VariableStore? globals = null,
+        Func<string, RecordingDocument?>? recordings = null, List<EngineLogEntry>? logs = null)
+    {
+        var engine = new AutomationEngine(s, new EngineEnvironment
         {
             Frames = _frames,
             Input = _input,
@@ -43,6 +45,13 @@ public sealed class AutomationEngineTests
             GlobalVariables = globals,
             ResolveRecording = recordings,
         });
+        if (logs is not null)
+        {
+            engine.Log += (_, e) => logs.Add(e);
+        }
+
+        return engine;
+    }
 
     private static AutomationTask Task(string name, ConditionGroup when, params AutomationAction[] then) =>
         Task(name, when, loopWait: true, then);
