@@ -539,12 +539,20 @@ public sealed class AutomationEngine
         _ => false,
     };
 
-    private bool EvalImage(ImageCondition ic, EvalContext ctx)
+    private bool EvalImage(ImageCondition ic, EvalContext ctx) => MatchImage(ic, ctx) is { } found
+        ? ic.ExpectFound ? found : !found
+        : !ic.ExpectFound;
+
+    /// <summary>
+    /// Runs the image match and stores its centre in <see cref="EvalContext.LastMatch"/> when found.
+    /// Returns null when the template or search area is invalid, otherwise whether the image was found.
+    /// </summary>
+    private bool? MatchImage(ImageCondition ic, EvalContext ctx)
     {
         if (!_templates.TryGetValue(ic.TemplateId, out var template) || template.Png.Length == 0)
         {
             WarnOnce("tpl:" + ic.TemplateId, $"{ctx.Task.Name}: template is missing", ctx.Task.Id);
-            return !ic.ExpectFound;
+            return null;
         }
 
         var frame = ctx.Frame;
@@ -556,7 +564,7 @@ public sealed class AutomationEngine
         var frameArea = map.DeviceToFrameRect(deviceArea);
         if (frameArea.IsEmpty)
         {
-            return !ic.ExpectFound;
+            return null;
         }
 
         var scale = ((double)frame.Width / refSize.Width + (double)frame.Height / refSize.Height) / 2;
@@ -567,7 +575,7 @@ public sealed class AutomationEngine
             ctx.LastScore = result.Score;
         }
 
-        return ic.ExpectFound ? result.Found : !result.Found;
+        return result.Found;
     }
 
     private bool EvalColor(ColorCondition cc, EvalContext ctx)
@@ -936,7 +944,6 @@ public sealed class AutomationEngine
             first = false;
             ctx.LastMatch = null;
             ctx.LastScore = 0;
-            ctx.LastMatchCondition = null;
             var found = MatchImage(cond, ctx);
             if (found == true)
             {
