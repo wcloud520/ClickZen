@@ -33,6 +33,7 @@ public sealed class AutomationEngine
     private readonly Dictionary<string, Expression?> _expressions = new(StringComparer.Ordinal);
     private readonly Dictionary<string, long> _warnedAt = new(StringComparer.Ordinal);
     private readonly Dictionary<Condition, bool> _lastConditionResults = [];
+    private readonly Dictionary<(string Label, ConditionGroup Group), bool> _lastGroupResults = [];
     private long _startMs;
     private bool _needFreshFrame;
     private long _actionFrameSequence = -1;
@@ -474,14 +475,20 @@ public sealed class AutomationEngine
     /// Any: true if a child is true (empty → false).
     /// None: true unless a child is true (empty → true).
     /// Children are evaluated left to right and short-circuit.
-    /// Logs each evaluated condition and, when <paramref name="label"/> is given, the group's result.
+    /// Logs each evaluated condition and, when <paramref name="label"/> is given, the group's result,
+    /// both only when the result is seen for the first time or differs from the previous one.
     /// </summary>
     private bool EvalGroup(ConditionGroup group, EvalContext ctx, string? label = null, int depth = 0)
     {
         var result = Evaluate(group, ctx, depth);
         if (label is not null)
         {
-            Emit(LogLevel.Debug, $"{label} [{group.Logic}] = {result}", ctx.Task.Id);
+            var key = (label, group);
+            if (!_lastGroupResults.TryGetValue(key, out var prev) || prev != result)
+            {
+                _lastGroupResults[key] = result;
+                Emit(LogLevel.Debug, $"{label} [{group.Logic}] = {result}", ctx.Task.Id);
+            }
         }
 
         return result;

@@ -850,4 +850,40 @@ public sealed class AutomationEngineTests
         Assert.Equal(new PointI(200, 250), swipe.Strokes![0][0].Position.Round());
         Assert.Equal(new PointI(700, 350), swipe.Strokes![0][^1].Position.Round());
     }
+
+    [Fact]
+    public async Task Condition_logs_are_emitted_only_when_results_change()
+    {
+        var logs = new List<EngineLogEntry>();
+        var retries = 0;
+        _clock.OnDelay = () =>
+        {
+            if (++retries >= 3)
+            {
+                _matcher.Visible["btn"] = new RectI(10, 20, 20, 10);
+            }
+        };
+        var task = new AutomationTask
+        {
+            Id = "login",
+            Name = "登录",
+            CooldownMs = 0,
+            Precondition = Image(),
+            PreconditionLoopWait = true,
+            PreconditionLoopWaitTimeoutMs = 1000,
+            Rules = [new Rule { Name = "r", When = Always, Then = [new TapAction { Target = Target.At(1, 1) }] }],
+        };
+
+        await Engine(NewScheme(task), logs: logs).RunAsync(Ct, maxRounds: 1);
+
+        var groupLogs = logs.Where(l => l.Message.StartsWith("登录: precondition [All] =", StringComparison.Ordinal)).ToArray();
+        Assert.Equal(2, groupLogs.Length);
+        Assert.EndsWith("= False", groupLogs[0].Message);
+        Assert.EndsWith("= True", groupLogs[1].Message);
+
+        var conditionLogs = logs.Where(l => l.Message.Contains("condition image(", StringComparison.Ordinal)).ToArray();
+        Assert.Equal(2, conditionLogs.Length);
+        Assert.EndsWith("= False", conditionLogs[0].Message);
+        Assert.EndsWith("= True", conditionLogs[1].Message);
+    }
 }
