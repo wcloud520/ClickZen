@@ -820,7 +820,7 @@ public sealed class AutomationEngineTests
     {
         var scheme = NewScheme(Task("t", Always,
             new LongPressAction { Target = ImageTarget(), DurationMs = 800 },
-            new SwipeAction { From = Target.At(10, 10), To = ImageTarget(), DurationMs = 300 }));
+            new SwipeAction { From = Target.At(10, 10), To = ImageTarget("btn2"), DurationMs = 300 }));
         scheme.Templates.Add(new TemplateAsset { Id = "btn2", Name = "other", Png = [1], Size = new SizeI(50, 20) });
         _matcher.Visible["btn"] = new RectI(10, 20, 20, 10);   // device (200,250)
         _matcher.Visible["btn2"] = new RectI(60, 30, 20, 10);  // device (700,350)
