@@ -45,6 +45,13 @@ public sealed class Target
     /// frame before the action; false (default) reuses the previous match position.
     /// </summary>
     public bool RefreshMatch { get; set; }
+    /// <summary>
+    /// When <see cref="RefreshMatch"/> is enabled, keep polling for the image on failed re-matches until
+    /// <see cref="RefreshMatchTimeoutMs"/> elapses; false (default) skips the action on the first failure.
+    /// </summary>
+    public bool RefreshMatchLoopWait { get; set; }
+    /// <summary>Maximum time in ms to keep looking for the image; 0 means no timeout (bounded by the scheme time limit).</summary>
+    public int RefreshMatchTimeoutMs { get; set; } = 30_000;
 
     public static Target At(int x, int y) => new() { Point = new PointI(x, y) };
 }

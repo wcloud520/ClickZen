@@ -371,21 +371,23 @@ internal static class Ui
         return cb;
     }
 
-    /// <summary>"Loop wait" checkbox paired with a wait-timeout box (shared by preconditions and rules).</summary>
+    /// <summary>"Loop wait" checkbox paired with a wait-timeout box (shared by preconditions, rules and target re-find).</summary>
     public static FrameworkElement WaitOptions(EditorContext ctx, bool wait, int timeoutMs,
-        Action<bool> setWait, Action<int> setTimeout, Action touch)
+        Action<bool> setWait, Action<int> setTimeout, Action touch,
+        string waitKey = "Editor_LoopWait", string waitTipKey = "Editor_LoopWaitTip",
+        string timeoutKey = "Editor_LoopWaitTimeout", string timeoutTipKey = "Editor_LoopWaitTimeoutTip")
     {
         var loc = ctx.Loc;
-        var timeout = IntBox(loc["Editor_LoopWaitTimeout"], timeoutMs, 0, 600_000, setTimeout, touch, step: 100);
+        var timeout = IntBox(loc[timeoutKey], timeoutMs, 0, 600_000, setTimeout, touch, step: 100);
         timeout.IsEnabled = wait;
-        SetTip(timeout, loc["Editor_LoopWaitTimeoutTip"]);
-        var check = Check(loc["Editor_LoopWait"], wait, v =>
+        SetTip(timeout, loc[timeoutTipKey]);
+        var check = Check(loc[waitKey], wait, v =>
         {
             setWait(v);
             timeout.IsEnabled = v;
         }, touch);
         check.VerticalAlignment = VerticalAlignment.Bottom;
-        SetTip(check, loc["Editor_LoopWaitTip"]);
+        SetTip(check, loc[waitTipKey]);
         return Columns("Auto,*", check, timeout);
     }
 

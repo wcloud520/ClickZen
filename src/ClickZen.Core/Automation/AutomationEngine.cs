@@ -865,7 +865,8 @@ public sealed class AutomationEngine
 
     /// <summary>
     /// Re-runs the image match that produced <see cref="EvalContext.LastMatch"/> on the latest frame.
-    /// Returns false when there is no source match or the image is no longer found, so the action is skipped.
+    /// When <see cref="Target.RefreshMatchLoopWait"/> is set, keeps polling until the image reappears or
+    /// <see cref="Target.RefreshMatchTimeoutMs"/> elapses. Returns false when the action must be skipped.
     /// </summary>
     private async Task<bool> TryRefreshMatchAsync(Target t, EvalContext ctx, CancellationToken ct)
     {
@@ -881,26 +882,72 @@ public sealed class AutomationEngine
             return false;
         }
 
-        var frame = await NextFrameAsync(ct) ?? ctx.Frame;
-        var screen = ScreenSize(frame);
-        if (TaskOrientations.Of(screen) != TaskOrientations.Of(ctx.Screen))
-        {
-            Emit(LogLevel.Warning, $"{ctx.Task.Name}: re-find image skipped (screen rotated)", ctx.Task.Id);
-            return false;
-        }
+        var expectedOrientation = TaskOrientations.Of(ctx.Screen);
+        var waitStart = _env.Clock.ElapsedMs;
+        var interval = Math.Max(1, _scheme.Settings.CheckIntervalMs);
+        var first = true;
 
-        ctx.Frame = frame;
-        ctx.Screen = screen;
-        ctx.LastMatch = null;
-        ctx.LastMatchCondition = null;
-        if (MatchImage(cond, ctx) != true)
+        while (true)
         {
-            Emit(LogLevel.Warning, $"{ctx.Task.Name}: re-find image \"{cond.TemplateId}\" failed, action skipped", ctx.Task.Id);
-            return false;
-        }
+            ct.ThrowIfCancellationRequested();
 
-        Emit(LogLevel.Debug, $"{ctx.Task.Name}: re-found image \"{cond.TemplateId}\" at {ctx.LastMatch} (score {ctx.LastScore:F2})", ctx.Task.Id);
-        return true;
+            if (_scheme.Settings.MaxRunSeconds > 0 &&
+                _env.Clock.ElapsedMs - _startMs >= _scheme.Settings.MaxRunSeconds * 1000L)
+            {
+                Emit(LogLevel.Warning, $"{ctx.Task.Name}: re-find image stopped (scheme time limit reached)", ctx.Task.Id);
+                return false;
+            }
+
+            if (first)
+            {
+                var frame = await NextFrameAsync(ct) ?? ctx.Frame;
+                ctx.Frame = frame;
+                ctx.Screen = ScreenSize(frame);
+            }
+            else
+            {
+                await _env.Clock.DelayAsync(TimeSpan.FromMilliseconds(interval), ct);
+
+                var frame = await NextFrameAsync(ct);
+                if (frame is null)
+                {
+                    continue;
+                }
+
+                ctx.Frame = frame;
+                ctx.Screen = ScreenSize(frame);
+            }
+
+            first = false;
+            if (TaskOrientations.Of(ctx.Screen) != expectedOrientation)
+            {
+                Emit(LogLevel.Warning, $"{ctx.Task.Name}: re-find image skipped (screen rotated)", ctx.Task.Id);
+                return false;
+            }
+
+            ctx.LastMatch = null;
+            ctx.LastScore = 0;
+            ctx.LastMatchCondition = null;
+            var found = MatchImage(cond, ctx);
+            if (found == true)
+            {
+                Emit(LogLevel.Debug, $"{ctx.Task.Name}: re-found image \"{cond.TemplateId}\" at {ctx.LastMatch} (score {ctx.LastScore:F2})", ctx.Task.Id);
+                return true;
+            }
+
+            // Missing template / invalid search area cannot be fixed by waiting.
+            if (found is null || !t.RefreshMatchLoopWait)
+            {
+                Emit(LogLevel.Warning, $"{ctx.Task.Name}: re-find image \"{cond.TemplateId}\" failed, action skipped", ctx.Task.Id);
+                return false;
+            }
+
+            if (t.RefreshMatchTimeoutMs > 0 && _env.Clock.ElapsedMs - waitStart >= t.RefreshMatchTimeoutMs)
+            {
+                Emit(LogLevel.Warning, $"{ctx.Task.Name}: re-find image \"{cond.TemplateId}\" timed out, action skipped", ctx.Task.Id);
+                return false;
+            }
+        }
     }
 
     private void MarkTouched(EvalContext ctx)

@@ -207,7 +207,21 @@ internal static class CoordinateFields
                 case TargetKind.LastMatch:
                     body.Children.Add(Ui.Hint(loc["Editor_Target_LastMatchHint"]));
                     body.Children.Add(Ui.Check(loc["Editor_Target_RefreshMatch"], target.RefreshMatch,
-                        v => target.RefreshMatch = v, touch));
+                        v =>
+                        {
+                            target.RefreshMatch = v;
+                            Fill();
+                        }, touch));
+                    if (target.RefreshMatch)
+                    {
+                        body.Children.Add(Ui.WaitOptions(ctx, target.RefreshMatchLoopWait,
+                            target.RefreshMatchTimeoutMs,
+                            v => target.RefreshMatchLoopWait = v,
+                            v => target.RefreshMatchTimeoutMs = v, touch,
+                            "Editor_Target_RefreshMatchLoopWait", "Editor_Target_RefreshMatchLoopWaitTip",
+                            "Editor_Target_RefreshMatchTimeout", "Editor_Target_RefreshMatchTimeoutTip"));
+                    }
+
                     body.Children.Add(Point(ctx, loc["Editor_FallbackPoint"], () => target.Point, p => target.Point = p, touch));
                     break;
                 case TargetKind.RandomInArea:

@@ -828,4 +828,73 @@ public sealed class AutomationEngineTests
         var swipe = Assert.Single(_input.Calls, c => c.Kind == "stroke");
         Assert.Equal(new PointI(200, 250), swipe.Strokes![0][^1].Position.Round());
     }
+
+    [Fact]
+    public async Task Refresh_match_loop_wait_taps_when_image_reappears_before_timeout()
+    {
+        _matcher.Visible["btn"] = new RectI(40, 60, 20, 10);
+        _frames.OnWaitForNewer = f =>
+        {
+            _matcher.Visible.Clear(); // image disappears after the KeyAction
+            f.SetColor(1, 2, 3);
+        };
+        var retries = 0;
+        _clock.OnDelay = () =>
+        {
+            if (++retries >= 2)
+            {
+                _matcher.Visible["btn"] = new RectI(10, 20, 20, 10); // device (200,250)
+            }
+        };
+        var logs = new List<EngineLogEntry>();
+        var task = Task("t", Image(), loopWait: false,
+            new KeyAction(),
+            new TapAction
+            {
+                Target = new Target
+                {
+                    Kind = TargetKind.LastMatch,
+                    RefreshMatch = true,
+                    RefreshMatchLoopWait = true,
+                    RefreshMatchTimeoutMs = 1000,
+                },
+            });
+
+        await Engine(NewScheme(task), logs: logs).RunAsync(Ct, maxRounds: 1);
+
+        var tap = Assert.Single(_input.Calls, c => c.Kind == "tap");
+        Assert.Equal(new PointI(200, 250), tap.Point);
+        Assert.Equal(2, retries);
+        Assert.DoesNotContain(logs, l => l.Message.Contains("timed out", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Refresh_match_loop_wait_skips_the_action_after_timeout()
+    {
+        _matcher.Visible["btn"] = new RectI(40, 60, 20, 10);
+        _frames.OnWaitForNewer = f =>
+        {
+            _matcher.Visible.Clear();
+            f.SetColor(1, 2, 3);
+        };
+        var logs = new List<EngineLogEntry>();
+        var task = Task("t", Image(), loopWait: false,
+            new KeyAction(),
+            new TapAction
+            {
+                Target = new Target
+                {
+                    Kind = TargetKind.LastMatch,
+                    RefreshMatch = true,
+                    RefreshMatchLoopWait = true,
+                    RefreshMatchTimeoutMs = 400,
+                },
+            });
+
+        await Engine(NewScheme(task), logs: logs).RunAsync(Ct, maxRounds: 1);
+
+        Assert.DoesNotContain(_input.Calls, c => c.Kind == "tap");
+        Assert.Contains(logs, l => l.Message.Contains("timed out", StringComparison.Ordinal));
+        Assert.True(_clock.ElapsedMs >= 400);
+    }
 }

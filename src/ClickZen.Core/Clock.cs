@@ -32,11 +32,15 @@ public sealed class FakeClock : IClock
 
     public void Advance(long ms) => Interlocked.Add(ref _now, ms);
 
+    /// <summary>Optional hook invoked before advancing time on a delay (lets tests simulate screen changes).</summary>
+    public Action? OnDelay { get; set; }
+
     public Task DelayAsync(TimeSpan delay, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         if (delay > TimeSpan.Zero)
         {
+            OnDelay?.Invoke();
             Advance((long)delay.TotalMilliseconds);
         }
 

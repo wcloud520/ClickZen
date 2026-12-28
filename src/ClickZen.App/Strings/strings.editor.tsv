@@ -53,7 +53,11 @@ Editor_Target_Point	固定坐标	Fixed point
 Editor_Target_LastMatch	最近一次图像匹配位置	Last image match
 Editor_Target_RandomInArea	区域内随机位置	Random point in area
 Editor_Target_LastMatchHint	使用本规则（或前置条件）中最近一次图像匹配的中心；没有匹配时退回到下面的坐标。	Uses the centre of the latest image match in this rule (or the precondition); falls back to the point below.
-Editor_Target_RefreshMatch	重新查找图像（执行前按最新画面重新匹配，找不到则跳过该动作）	Re-find image (re-match on the latest frame before acting; skip if not found)
+Editor_Target_RefreshMatch	重新查找图像（执行前按最新画面重新匹配）	Re-find image (re-match on the latest frame before acting)
+Editor_Target_RefreshMatchLoopWait	循环等待图片出现	Loop wait for image
+Editor_Target_RefreshMatchLoopWaitTip	开启后，重新查找失败时按检查间隔持续查找图片，直到超过设定的超时时间；超时仍找不到则跳过该动作。	When enabled, keep polling for the image on re-find failures until the timeout elapses; skip the action if still not found.
+Editor_Target_RefreshMatchTimeout	查找超时 (ms)	Find timeout (ms)
+Editor_Target_RefreshMatchTimeoutTip	循环查找图片的最长时间；0 表示不超时（仍受方案总时长限制）。	Maximum time to keep looking for the image; 0 means no timeout (still bounded by the scheme's time limit).
 Editor_Target_LastMatchShort	匹配位置	match
 Editor_Target_RandomShort	随机于 {0}	random in {0}
 # ---- Condition groups ----
