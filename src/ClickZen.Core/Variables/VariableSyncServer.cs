@@ -37,6 +37,9 @@ public sealed record VariableSyncOptions
 /// <summary>A connected client as shown in the UI.</summary>
 public sealed record VariableSyncClientInfo(int Id, string Name, EndPoint? RemoteEndPoint, DateTimeOffset ConnectedAt, IReadOnlyCollection<string> Subscriptions);
 
+/// <summary>A progress line sent by a client via the <c>progress</c> message.</summary>
+public sealed record VariableSyncProgressEventArgs(string Origin, string Text);
+
 /// <summary>A global variable declaration requested by a client via the <c>declare</c> message.</summary>
 public sealed record VariableDeclaration(string Name, VariableType Type, VariableValue Initial, SyncDirection Sync)
 {
@@ -86,6 +89,9 @@ public sealed class VariableSyncServer : IAsyncDisposable
     public bool IsRunning => _listener is not null;
 
     public event EventHandler? ClientsChanged;
+
+    /// <summary>Raised when a client sends a <c>progress</c> message.</summary>
+    public event EventHandler<VariableSyncProgressEventArgs>? ProgressReceived;
 
     public IReadOnlyList<VariableSyncClientInfo> Clients =>
         _clients.Values.Where(c => c.Authenticated && !c.Closing.IsCancellationRequested).OrderBy(c => c.Id).Select(c => c.Info).ToArray();
@@ -373,6 +379,24 @@ public sealed class VariableSyncServer : IAsyncDisposable
                         w.WriteEndObject();
                     }));
                     break;
+
+                case "progress":
+                {
+                    var text = GetString(root, "text") ?? GetString(root, "message") ?? "";
+                    text = text.Trim();
+                    if (text.Length > 2000)
+                    {
+                        text = text[..2000];
+                    }
+
+                    if (text.Length > 0)
+                    {
+                        ProgressReceived?.Invoke(this, new VariableSyncProgressEventArgs(client.Origin, text));
+                    }
+
+                    await client.SendAsync(Encode(w => WriteOk(w, id)));
+                    break;
+                }
 
                 case "get":
                 {

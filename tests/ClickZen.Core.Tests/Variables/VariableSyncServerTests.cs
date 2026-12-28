@@ -412,4 +412,21 @@ public sealed class VariableSyncDeclareTests : IAsyncLifetime
         await using var c = await HelloAsync(disabled);
         Assert.Equal("not_supported", (await c.RequestAsync("""{"type":"declare","name":"x","var_type":"int"}""")).Root.GetProperty("code").GetString());
     }
+
+    [Fact]
+    public async Task Progress_message_raises_event_and_replies_ok()
+    {
+        var received = new List<VariableSyncProgressEventArgs>();
+        _server.ProgressReceived += (_, e) => received.Add(e);
+        await using var c = await HelloAsync();
+
+        Assert.Equal("ok", (await c.RequestAsync("""{"type":"progress","text":"账号 3/10 · chou1","id":7}""")).Type);
+        Assert.Equal("ok", (await c.RequestAsync("""{"type":"progress","message":"账号 4/10"}""")).Type);
+        Assert.Equal("ok", (await c.RequestAsync("""{"type":"progress","text":"   "}""")).Type);
+
+        Assert.Equal(2, received.Count);
+        Assert.Equal("账号 3/10 · chou1", received[0].Text);
+        Assert.Equal("账号 4/10", received[1].Text);
+        Assert.StartsWith("sync:", received[0].Origin, StringComparison.Ordinal);
+    }
 }

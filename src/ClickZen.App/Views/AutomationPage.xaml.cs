@@ -30,6 +30,7 @@ public sealed partial class AutomationPage : Page, IAutomationEditorHost
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(500) };
     private readonly DispatcherTimer _logScrollTimer = new() { Interval = TimeSpan.FromMilliseconds(100) };
     private ScrollViewer? _logScroll;
+    private ScrollViewer? _progressLogScroll;
     private bool _followLogTail = true;
     private DeviceEntry? _entry;
     private IDisposable? _benchLease;
@@ -114,6 +115,7 @@ public sealed partial class AutomationPage : Page, IAutomationEditorHost
         Service.DocumentReplaced += OnDocumentReplaced;
         Service.TaskFired += OnTaskFired;
         Service.Log.CollectionChanged += OnLogChanged;
+        Service.ProgressLog.CollectionChanged += OnLogChanged;
         Service.Tasks.CollectionChanged += OnTasksChanged;
         Service.Templates.CollectionChanged += OnTemplatesChanged;
         Bind(_hub.Current);
@@ -132,6 +134,7 @@ public sealed partial class AutomationPage : Page, IAutomationEditorHost
         Service.DocumentReplaced -= OnDocumentReplaced;
         Service.TaskFired -= OnTaskFired;
         Service.Log.CollectionChanged -= OnLogChanged;
+        Service.ProgressLog.CollectionChanged -= OnLogChanged;
         Service.Tasks.CollectionChanged -= OnTasksChanged;
         Service.Templates.CollectionChanged -= OnTemplatesChanged;
         _timer.Stop();
@@ -140,6 +143,12 @@ public sealed partial class AutomationPage : Page, IAutomationEditorHost
         {
             _logScroll.ViewChanging -= OnLogScrollChanging;
             _logScroll = null;
+        }
+
+        if (_progressLogScroll is not null)
+        {
+            _progressLogScroll.ViewChanging -= OnLogScrollChanging;
+            _progressLogScroll = null;
         }
 
         Bind(null);
@@ -934,6 +943,15 @@ private void OnTaskOrientationChanged(AutomationTask task)
         }
     }
 
+    private void OnProgressLogListLoaded(object sender, RoutedEventArgs e)
+    {
+        _progressLogScroll = FindScrollViewer(ProgressLogList);
+        if (_progressLogScroll is not null)
+        {
+            _progressLogScroll.ViewChanging += OnLogScrollChanging;
+        }
+    }
+
     private void OnLogScrollChanging(object? sender, ScrollViewerViewChangingEventArgs e)
     {
         var sv = sender as ScrollViewer;
@@ -945,18 +963,33 @@ private void OnTaskOrientationChanged(AutomationTask task)
 
     private void ScrollLogToBottom()
     {
-        if (LogPanel.Visibility != Visibility.Visible || Service.Log.Count == 0)
+        if (LogPanel.Visibility != Visibility.Visible)
         {
             return;
         }
 
-        if (_logScroll is { } sv)
+        if (Service.Log.Count > 0)
         {
-            sv.ChangeView(null, sv.ScrollableHeight, null, disableAnimation: true);
+            if (_logScroll is { } sv)
+            {
+                sv.ChangeView(null, sv.ScrollableHeight, null, disableAnimation: true);
+            }
+            else
+            {
+                LogList.ScrollIntoView(Service.Log[^1]);
+            }
         }
-        else
+
+        if (Service.ProgressLog.Count > 0)
         {
-            LogList.ScrollIntoView(Service.Log[^1]);
+            if (_progressLogScroll is { } sv)
+            {
+                sv.ChangeView(null, sv.ScrollableHeight, null, disableAnimation: true);
+            }
+            else
+            {
+                ProgressLogList.ScrollIntoView(Service.ProgressLog[^1]);
+            }
         }
     }
 
@@ -972,6 +1005,8 @@ private void OnTaskOrientationChanged(AutomationTask task)
     }
 
     private void OnClearLogClick(object sender, RoutedEventArgs e) => Service.ClearLog();
+
+    private void OnClearProgressLogClick(object sender, RoutedEventArgs e) => Service.ClearProgressLog();
 
     // ------------------------------------------------------------------ files
 

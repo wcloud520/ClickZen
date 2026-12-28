@@ -101,6 +101,8 @@ Auto_Step.Text	单步	Step
 Auto_IntervalLabel.Text	检测间隔 (ms)	Interval (ms)
 Auto_LogToggle.Text	运行日志	Run log
 Auto_ClearLog.ToolTipService.ToolTip	清空运行日志	Clear the run log
+Auto_ProgressLog.Text	进度日志	Progress log
+Auto_ClearProgressLog.ToolTipService.ToolTip	清空进度日志	Clear the progress log
 Auto_TargetCurrent	当前设备	Current device
 Auto_TargetCount	{0} 台设备	{0} devices
 Auto_NoTarget	没有可运行的设备。请先连接设备并开始投屏。	No device to run on. Connect a device and start mirroring first.

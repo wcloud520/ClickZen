@@ -180,6 +180,7 @@ Editor_Act_PlayRecording	播放录制	Play recording
 Editor_Act_SetVariable	设置变量	Set variable
 Editor_Act_AdbShell	ADB 命令	ADB shell
 Editor_Act_Log	写日志	Log
+Editor_LogToProgress	输出到进度日志（仅显示在右侧面板）	Write to progress log (right pane only)
 Editor_Act_Stop	停止	Stop
 Editor_TapCount	次数	Count
 Editor_IntervalMs	间隔 (ms)	Interval (ms)

@@ -117,6 +117,9 @@ public sealed class LogAction : AutomationAction
 {
     /// <summary>Message; <c>{expr}</c> placeholders are evaluated.</summary>
     public string Message { get; set; } = "";
+
+    /// <summary>When true, the message goes to the progress log pane only, not the run log.</summary>
+    public bool Progress { get; set; }
 }
 
 public enum StopScope

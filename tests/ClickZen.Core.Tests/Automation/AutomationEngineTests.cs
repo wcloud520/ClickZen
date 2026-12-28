@@ -886,4 +886,20 @@ public sealed class AutomationEngineTests
         Assert.EndsWith("= False", conditionLogs[0].Message);
         Assert.EndsWith("= True", conditionLogs[1].Message);
     }
+
+    [Fact]
+    public async Task Log_action_with_progress_flag_emits_only_to_progress_log()
+    {
+        var logs = new List<EngineLogEntry>();
+        var globals = new VariableStore();
+        globals.Declare("account_index", VariableType.Int, 3);
+        globals.Declare("account_total", VariableType.Int, 10);
+        var task = Task("t", Always, new LogAction { Message = "账号 {account_index}/{account_total}", Progress = true });
+
+        await Engine(NewScheme(task), globals: globals, logs: logs).RunAsync(Ct, maxRounds: 1);
+
+        var progress = Assert.Single(logs, l => l.Progress);
+        Assert.Equal("t: 账号 3/10", progress.Message);
+        Assert.DoesNotContain(logs, l => !l.Progress && l.Message.Contains("账号", StringComparison.Ordinal));
+    }
 }

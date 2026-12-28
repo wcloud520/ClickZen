@@ -311,41 +311,92 @@
             </Grid>
         </Border>
 
-        <!-- ============================== Run log (collapsible) -->
+        <!-- ============================== Run log + progress log (collapsible) -->
         <Border x:Name="LogPanel" Grid.Row="3" Style="{StaticResource CardBorderStyle}" Padding="0" Height="200" Visibility="Collapsed">
             <Grid>
-                <ListView x:Name="LogList" ItemsSource="{x:Bind Service.Log}" SelectionMode="Extended" Padding="0,4"
-                          Loaded="OnLogListLoaded">
-                    <ListView.ItemContainerStyle>
-                        <Style TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
-                            <Setter Property="MinHeight" Value="22" />
-                            <Setter Property="Padding" Value="10,0" />
-                        </Style>
-                    </ListView.ItemContainerStyle>
-                    <ListView.ItemTemplate>
-                        <DataTemplate x:DataType="svc:RunLogItem">
-                            <Grid ColumnSpacing="10">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Text="{x:Bind TimeText}" FontFamily="{StaticResource MonoFontFamily}" FontSize="12"
-                                           Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
-                                <FontIcon Grid.Column="1" Glyph="{x:Bind Glyph}" FontSize="12" Foreground="{x:Bind LevelBrush}" />
-                                <TextBlock Grid.Column="2" Text="{x:Bind Device}" FontSize="12" MaxWidth="160" TextTrimming="CharacterEllipsis"
-                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                                <TextBlock Grid.Column="3" Text="{x:Bind Message}" FontSize="12" IsTextSelectionEnabled="True"
-                                           TextTrimming="CharacterEllipsis" />
-                            </Grid>
-                        </DataTemplate>
-                    </ListView.ItemTemplate>
-                </ListView>
-                <Button x:Uid="Auto_ClearLog" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,6,10,0" Padding="8,4"
-                        Click="OnClearLogClick">
-                    <FontIcon Glyph="&#xE74D;" FontSize="12" />
-                </Button>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="3*" MinWidth="260" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="1.15*" MinWidth="160" />
+                </Grid.ColumnDefinitions>
+
+                <!-- Left: run log -->
+                <Grid Grid.Column="0">
+                    <ListView x:Name="LogList" ItemsSource="{x:Bind Service.Log}" SelectionMode="Extended" Padding="0,4"
+                              Loaded="OnLogListLoaded">
+                        <ListView.ItemContainerStyle>
+                            <Style TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
+                                <Setter Property="MinHeight" Value="22" />
+                                <Setter Property="Padding" Value="10,0" />
+                            </Style>
+                        </ListView.ItemContainerStyle>
+                        <ListView.ItemTemplate>
+                            <DataTemplate x:DataType="svc:RunLogItem">
+                                <Grid ColumnSpacing="10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{x:Bind TimeText}" FontFamily="{StaticResource MonoFontFamily}" FontSize="12"
+                                               Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                                    <FontIcon Grid.Column="1" Glyph="{x:Bind Glyph}" FontSize="12" Foreground="{x:Bind LevelBrush}" />
+                                    <TextBlock Grid.Column="2" Text="{x:Bind Device}" FontSize="12" MaxWidth="160" TextTrimming="CharacterEllipsis"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    <TextBlock Grid.Column="3" Text="{x:Bind Message}" FontSize="12" IsTextSelectionEnabled="True"
+                                               TextTrimming="CharacterEllipsis" />
+                                </Grid>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+                    <Button x:Uid="Auto_ClearLog" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,6,10,0" Padding="8,4"
+                            Click="OnClearLogClick">
+                        <FontIcon Glyph="&#xE74D;" FontSize="12" />
+                    </Button>
+                </Grid>
+
+                <ctk:GridSplitter Grid.Column="1" Width="8" ResizeDirection="Columns" ResizeBehavior="PreviousAndNext"
+                                  Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
+
+                <!-- Right: progress log (script-defined lines only) -->
+                <Grid Grid.Column="2">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <Grid Padding="10,4,6,4" ColumnSpacing="6">
+                        <TextBlock x:Uid="Auto_ProgressLog" VerticalAlignment="Center"
+                                   Style="{StaticResource CaptionTextBlockStyle}" />
+                        <Button x:Uid="Auto_ClearProgressLog" HorizontalAlignment="Right" Padding="6,2"
+                                Click="OnClearProgressLogClick">
+                            <FontIcon Glyph="&#xE74D;" FontSize="12" />
+                        </Button>
+                    </Grid>
+                    <ListView x:Name="ProgressLogList" Grid.Row="1" ItemsSource="{x:Bind Service.ProgressLog}"
+                              SelectionMode="Extended" Padding="0,0,0,4" Loaded="OnProgressLogListLoaded">
+                        <ListView.ItemContainerStyle>
+                            <Style TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
+                                <Setter Property="MinHeight" Value="22" />
+                                <Setter Property="Padding" Value="10,0" />
+                            </Style>
+                        </ListView.ItemContainerStyle>
+                        <ListView.ItemTemplate>
+                            <DataTemplate x:DataType="svc:RunLogItem">
+                                <Grid ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{x:Bind TimeText}" FontFamily="{StaticResource MonoFontFamily}" FontSize="12"
+                                               Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                                    <TextBlock Grid.Column="1" Text="{x:Bind Message}" FontSize="12" IsTextSelectionEnabled="True"
+                                               TextTrimming="CharacterEllipsis" />
+                                </Grid>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+                </Grid>
             </Grid>
         </Border>
     </Grid>

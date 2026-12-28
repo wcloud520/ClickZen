@@ -57,6 +57,7 @@ public sealed partial class AutomationService : ObservableObject, IDisposable
         _matcher = matcher;
         _loggers = loggers;
         _log = loggers.CreateLogger<AutomationService>();
+        _sync.ProgressReceived += (_, e) => Ui.TryEnqueue(() => AddProgressLog(e.Text));
         Tasks.CollectionChanged += OnTasksCollectionChanged;
         Replace(CreateScheme(), new Dictionary<string, RecordingDocument>(StringComparer.Ordinal), null);
     }
@@ -78,6 +79,9 @@ public sealed partial class AutomationService : ObservableObject, IDisposable
 
     /// <summary>Run log (newest last, capped at <see cref="MaxLogEntries"/>).</summary>
     public LogCollection Log { get; } = [];
+
+    /// <summary>Progress log shown in the right pane (newest last, capped at <see cref="MaxLogEntries"/>).</summary>
+    public LogCollection ProgressLog { get; } = [];
 
     /// <summary>Global-scope variables shared by every device run of this instance.</summary>
     public VariableStore GlobalVariables { get; }
@@ -829,7 +833,17 @@ public sealed partial class AutomationService : ObservableObject, IDisposable
 
     private void Hook(DeviceRun run, AutomationEngine engine)
     {
-        engine.Log += (_, e) => Ui.TryEnqueue(() => AddLog(e.Level, run.Label, e.Message));
+        engine.Log += (_, e) => Ui.TryEnqueue(() =>
+        {
+            if (e.Progress)
+            {
+                AddProgressLog(e.Message);
+            }
+            else
+            {
+                AddLog(e.Level, run.Label, e.Message);
+            }
+        });
         engine.StateChanged += (_, s) => Ui.TryEnqueue(() =>
         {
             run.State = s;
@@ -914,7 +928,23 @@ public sealed partial class AutomationService : ObservableObject, IDisposable
         }
     }
 
+    public void AddProgressLog(string message)
+    {
+        if (string.IsNullOrWhiteSpace(message))
+        {
+            return;
+        }
+
+        ProgressLog.Add(new RunLogItem(DateTime.Now, LogLevel.Information, "", message));
+        if (ProgressLog.Count >= MaxLogEntries + LogTrimBatch)
+        {
+            ProgressLog.RemoveRange(0, LogTrimBatch);
+        }
+    }
+
     public void ClearLog() => Log.Clear();
+
+    public void ClearProgressLog() => ProgressLog.Clear();
 
     public void Dispose()
     {

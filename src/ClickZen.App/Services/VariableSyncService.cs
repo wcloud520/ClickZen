@@ -81,6 +81,9 @@ public sealed partial class VariableSyncService : ObservableObject, IAsyncDispos
     /// <summary>Raised when the direction table changes (a scheme was loaded or edited).</summary>
     public event EventHandler? DirectionsChanged;
 
+    /// <summary>Raised when a script sends a <c>progress</c> line for the progress log pane.</summary>
+    public event EventHandler<VariableSyncProgressEventArgs>? ProgressReceived;
+
     /// <summary>Starts the server if enabled in settings. Call once from the UI thread.</summary>
     public async Task InitializeAsync(DispatcherQueue ui)
     {
@@ -430,6 +433,7 @@ public sealed partial class VariableSyncService : ObservableObject, IAsyncDispos
         }
 
         server.ClientsChanged += (_, _) => Ui(() => Clients = server.Clients);
+        server.ProgressReceived += (_, e) => ProgressReceived?.Invoke(this, e);
         _server = server;
         Ui(() =>
         {

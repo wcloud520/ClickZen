@@ -343,6 +343,8 @@
   <data name="Auto_IntervalLabel.Text" xml:space="preserve"><value>检测间隔 (ms)</value></data>
   <data name="Auto_LogToggle.Text" xml:space="preserve"><value>运行日志</value></data>
   <data name="Auto_ClearLog.ToolTipService.ToolTip" xml:space="preserve"><value>清空运行日志</value></data>
+  <data name="Auto_ProgressLog.Text" xml:space="preserve"><value>进度日志</value></data>
+  <data name="Auto_ClearProgressLog.ToolTipService.ToolTip" xml:space="preserve"><value>清空进度日志</value></data>
   <data name="Auto_TargetCurrent" xml:space="preserve"><value>当前设备</value></data>
   <data name="Auto_TargetCount" xml:space="preserve"><value>{0} 台设备</value></data>
   <data name="Auto_NoTarget" xml:space="preserve"><value>没有可运行的设备。请先连接设备并开始投屏。</value></data>
@@ -535,6 +537,7 @@
   <data name="Editor_Act_SetVariable" xml:space="preserve"><value>设置变量</value></data>
   <data name="Editor_Act_AdbShell" xml:space="preserve"><value>ADB 命令</value></data>
   <data name="Editor_Act_Log" xml:space="preserve"><value>写日志</value></data>
+  <data name="Editor_LogToProgress" xml:space="preserve"><value>输出到进度日志（仅显示在右侧面板）</value></data>
   <data name="Editor_Act_Stop" xml:space="preserve"><value>停止</value></data>
   <data name="Editor_TapCount" xml:space="preserve"><value>次数</value></data>
   <data name="Editor_IntervalMs" xml:space="preserve"><value>间隔 (ms)</value></data>

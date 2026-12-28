@@ -59,6 +59,6 @@ public sealed class TaskRuntime
     public string? LastRule { get; internal set; }
 }
 
-public sealed record EngineLogEntry(long AtMs, LogLevel Level, string Message, string? TaskId);
+public sealed record EngineLogEntry(long AtMs, LogLevel Level, string Message, string? TaskId, bool Progress = false);
 
 public sealed record TaskFiredEventArgs(string TaskId, string TaskName, string RuleName, MatchResult? Match);

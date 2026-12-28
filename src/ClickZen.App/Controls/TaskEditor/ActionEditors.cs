@@ -193,6 +193,7 @@ internal static class ActionEditors
 
             case LogAction l:
                 panel.Children.Add(ExpressionFields.Interpolated(ctx, loc["Editor_Message"], l.Message, v => l.Message = v, touch));
+                panel.Children.Add(Ui.Check(loc["Editor_LogToProgress"], l.Progress, v => l.Progress = v, touch));
                 break;
 
             case StopAction st:

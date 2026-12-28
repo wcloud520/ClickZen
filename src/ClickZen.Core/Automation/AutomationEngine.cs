@@ -875,8 +875,19 @@ public sealed class AutomationEngine
             }
 
             case LogAction log:
-                Emit(LogLevel.Information, $"{ctx.Task.Name}: {Interpolate(log.Message, ctx)}", ctx.Task.Id);
+            {
+                var message = $"{ctx.Task.Name}: {Interpolate(log.Message, ctx)}";
+                if (log.Progress)
+                {
+                    EmitProgress(message, ctx.Task.Id);
+                }
+                else
+                {
+                    Emit(LogLevel.Information, message, ctx.Task.Id);
+                }
+
                 break;
+            }
 
             case StopAction stop:
                 if (stop.Scope == StopScope.Scheme)
@@ -1053,6 +1064,13 @@ public sealed class AutomationEngine
     {
         Log?.Invoke(this, new EngineLogEntry(_env.Clock.ElapsedMs, level, message, taskId));
         _env.Logger?.Log(level, "[{Device}] {Message}", _env.DeviceLabel, message);
+    }
+
+    /// <summary>Emits a line destined for the progress log pane only.</summary>
+    private void EmitProgress(string message, string? taskId)
+    {
+        Log?.Invoke(this, new EngineLogEntry(_env.Clock.ElapsedMs, LogLevel.Information, message, taskId, Progress: true));
+        _env.Logger?.Log(LogLevel.Information, "[{Device}] {Message}", _env.DeviceLabel, message);
     }
 
     /// <summary>Emits a warning at most once every 10 seconds per key.</summary>

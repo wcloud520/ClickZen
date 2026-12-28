@@ -343,6 +343,8 @@
   <data name="Auto_IntervalLabel.Text" xml:space="preserve"><value>Interval (ms)</value></data>
   <data name="Auto_LogToggle.Text" xml:space="preserve"><value>Run log</value></data>
   <data name="Auto_ClearLog.ToolTipService.ToolTip" xml:space="preserve"><value>Clear the run log</value></data>
+  <data name="Auto_ProgressLog.Text" xml:space="preserve"><value>Progress log</value></data>
+  <data name="Auto_ClearProgressLog.ToolTipService.ToolTip" xml:space="preserve"><value>Clear the progress log</value></data>
   <data name="Auto_TargetCurrent" xml:space="preserve"><value>Current device</value></data>
   <data name="Auto_TargetCount" xml:space="preserve"><value>{0} devices</value></data>
   <data name="Auto_NoTarget" xml:space="preserve"><value>No device to run on. Connect a device and start mirroring first.</value></data>
@@ -535,6 +537,7 @@
   <data name="Editor_Act_SetVariable" xml:space="preserve"><value>Set variable</value></data>
   <data name="Editor_Act_AdbShell" xml:space="preserve"><value>ADB shell</value></data>
   <data name="Editor_Act_Log" xml:space="preserve"><value>Log</value></data>
+  <data name="Editor_LogToProgress" xml:space="preserve"><value>Write to progress log (right pane only)</value></data>
   <data name="Editor_Act_Stop" xml:space="preserve"><value>Stop</value></data>
   <data name="Editor_TapCount" xml:space="preserve"><value>Count</value></data>
   <data name="Editor_IntervalMs" xml:space="preserve"><value>Interval (ms)</value></data>
