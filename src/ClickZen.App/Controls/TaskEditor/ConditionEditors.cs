@@ -206,7 +206,11 @@ internal static class ConditionEditors
 
     // ------------------------------------------------------------------ image
 
-    private static void ImageBody(EditorContext ctx, ImageCondition ic, StackPanel panel, Action touch)
+    /// <summary>
+    /// Shared image lookup editor for conditions and <see cref="TargetKind.ImageMatch"/>.
+    /// When <paramref name="showExpect"/> is false the condition is always "expect found" (used for a target position).
+    /// </summary>
+    public static void ImageBody(EditorContext ctx, ImageCondition ic, StackPanel panel, Action touch, bool showExpect = true)
     {
         var loc = ctx.Loc;
         var templates = new ComboBox { Header = loc["Editor_Template"], HorizontalAlignment = HorizontalAlignment.Stretch, MinWidth = 0, PlaceholderText = loc["Editor_NoTemplate"] };
@@ -297,12 +301,15 @@ internal static class ConditionEditors
         panel.Children.Add(Ui.VStack(0, Ui.Columns("*,Auto", Ui.Hint(loc["Editor_Threshold"]), thresholdText), slider));
 
         var expect = new[] { true, false };
-        panel.Children.Add(Ui.Columns("*,Auto,Auto",
-            Ui.Combo(loc["Editor_Expect"], [loc["Editor_ExpectFound"], loc["Editor_ExpectAbsent"]], ic.ExpectFound ? 0 : 1, i =>
+        FrameworkElement options = showExpect
+            ? Ui.Combo(loc["Editor_Expect"], [loc["Editor_ExpectFound"], loc["Editor_ExpectAbsent"]], ic.ExpectFound ? 0 : 1, i =>
             {
                 ic.ExpectFound = expect[i];
                 touch();
-            }),
+            })
+            : Ui.Hint(loc["Editor_Target_ImageMatchHint"]);
+        panel.Children.Add(Ui.Columns("*,Auto,Auto",
+            options,
             WithBottom(Ui.Check(loc["Editor_Grayscale"], ic.Grayscale, v => ic.Grayscale = v, touch)),
             WithBottom(Ui.Check(loc["Editor_MultiScale"], ic.MultiScale, v => ic.MultiScale = v, touch))));
 

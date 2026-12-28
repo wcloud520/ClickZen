@@ -31,10 +31,8 @@ public sealed class AutomationEngineTests
         Tasks = tasks.ToList(),
     };
 
-    private AutomationEngine Engine(Scheme s, VariableStore? globals = null,
-        Func<string, RecordingDocument?>? recordings = null, List<EngineLogEntry>? logs = null)
-    {
-        var engine = new AutomationEngine(s, new EngineEnvironment
+    private AutomationEngine Engine(Scheme s, VariableStore? globals = null, Func<string, RecordingDocument?>? recordings = null) =>
+        new(s, new EngineEnvironment
         {
             Frames = _frames,
             Input = _input,
@@ -45,13 +43,6 @@ public sealed class AutomationEngineTests
             GlobalVariables = globals,
             ResolveRecording = recordings,
         });
-        if (logs is not null)
-        {
-            engine.Log += (_, e) => logs.Add(e);
-        }
-
-        return engine;
-    }
 
     private static AutomationTask Task(string name, ConditionGroup when, params AutomationAction[] then) =>
         Task(name, when, loopWait: true, then);
@@ -745,99 +736,31 @@ public sealed class AutomationEngineTests
         Assert.Equal(["x", "x"], _input.Calls.Select(x => x.Text ?? "").ToArray());
     }
 
-    [Fact]
-    public async Task Refresh_match_taps_the_new_position_on_the_latest_frame()
+    // ------------------------------------------------------------------ image match target
+
+    private static Target ImageTarget(string id = "btn", bool loopWait = true, int timeoutMs = 30_000) => new()
     {
-        _matcher.Visible["btn"] = new RectI(40, 60, 20, 10); // centre (50,65) → device (500,650)
-        _frames.OnWaitForNewer = f =>
-        {
-            _matcher.Visible["btn"] = new RectI(10, 20, 20, 10); // centre (20,25) → device (200,250)
-            f.SetColor(1, 2, 3);
-        };
-        var task = Task("t", Image(), loopWait: false,
-            new KeyAction(), // marks the screen touched so the next action waits for a fresh frame
-            new TapAction { Target = new Target { Kind = TargetKind.LastMatch, RefreshMatch = true } });
+        Kind = TargetKind.ImageMatch,
+        Match = new ImageCondition { TemplateId = id, ExpectFound = true },
+        LoopWait = loopWait,
+        LoopWaitTimeoutMs = timeoutMs,
+    };
+
+    [Fact]
+    public async Task Image_match_target_taps_the_match_centre_in_device_pixels()
+    {
+        _matcher.Visible["btn"] = new RectI(10, 20, 20, 10); // centre (20,25) → device (200,250)
+        var task = Task("t", Always, new TapAction { Target = ImageTarget() });
 
         await Engine(NewScheme(task)).RunAsync(Ct, maxRounds: 1);
 
         var tap = Assert.Single(_input.Calls, c => c.Kind == "tap");
         Assert.Equal(new PointI(200, 250), tap.Point);
-        Assert.Equal(2, _matcher.Calls.Count);
     }
 
     [Fact]
-    public async Task Without_refresh_match_the_action_reuses_the_previous_match()
+    public async Task Image_match_target_loop_waits_until_the_image_appears()
     {
-        _matcher.Visible["btn"] = new RectI(40, 60, 20, 10);
-        _frames.OnWaitForNewer = f =>
-        {
-            _matcher.Visible["btn"] = new RectI(10, 20, 20, 10);
-            f.SetColor(1, 2, 3);
-        };
-        var task = Task("t", Image(), loopWait: false,
-            new KeyAction(),
-            new TapAction { Target = new Target { Kind = TargetKind.LastMatch } });
-
-        await Engine(NewScheme(task)).RunAsync(Ct, maxRounds: 1);
-
-        var tap = Assert.Single(_input.Calls, c => c.Kind == "tap");
-        Assert.Equal(new PointI(500, 650), tap.Point);
-        Assert.Single(_matcher.Calls);
-    }
-
-    [Fact]
-    public async Task Refresh_match_skips_the_action_when_the_image_is_no_longer_found()
-    {
-        _matcher.Visible["btn"] = new RectI(40, 60, 20, 10);
-        _frames.OnWaitForNewer = f =>
-        {
-            _matcher.Visible.Clear();
-            f.SetColor(1, 2, 3);
-        };
-        var logs = new List<EngineLogEntry>();
-        var task = Task("t", Image(), loopWait: false,
-            new KeyAction(),
-            new LongPressAction { Target = new Target { Kind = TargetKind.LastMatch, RefreshMatch = true } });
-
-        await Engine(NewScheme(task), logs: logs).RunAsync(Ct, maxRounds: 1);
-
-        Assert.DoesNotContain(_input.Calls, c => c.Kind == "tap");
-        Assert.Contains(logs, l => l.Message.Contains("re-find image", StringComparison.Ordinal));
-    }
-
-    [Fact]
-    public async Task Refresh_match_works_for_long_press_and_swipe()
-    {
-        _matcher.Visible["btn"] = new RectI(40, 60, 20, 10);
-        _frames.OnWaitForNewer = f =>
-        {
-            _matcher.Visible["btn"] = new RectI(10, 20, 20, 10); // device (200,250)
-            f.SetColor(1, 2, 3);
-        };
-        var task = Task("t", Image(), loopWait: false,
-            new KeyAction(),
-            new LongPressAction { Target = new Target { Kind = TargetKind.LastMatch, RefreshMatch = true }, DurationMs = 800 },
-            new KeyAction(),
-            new SwipeAction { From = Target.At(10, 10), To = new Target { Kind = TargetKind.LastMatch, RefreshMatch = true }, DurationMs = 300 });
-
-        await Engine(NewScheme(task)).RunAsync(Ct, maxRounds: 1);
-
-        var press = Assert.Single(_input.Calls, c => c.Kind == "tap");
-        Assert.Equal(new PointI(200, 250), press.Point);
-        Assert.True(press.DurationMs >= 800);
-        var swipe = Assert.Single(_input.Calls, c => c.Kind == "stroke");
-        Assert.Equal(new PointI(200, 250), swipe.Strokes![0][^1].Position.Round());
-    }
-
-    [Fact]
-    public async Task Refresh_match_loop_wait_taps_when_image_reappears_before_timeout()
-    {
-        _matcher.Visible["btn"] = new RectI(40, 60, 20, 10);
-        _frames.OnWaitForNewer = f =>
-        {
-            _matcher.Visible.Clear(); // image disappears after the KeyAction
-            f.SetColor(1, 2, 3);
-        };
         var retries = 0;
         _clock.OnDelay = () =>
         {
@@ -847,18 +770,7 @@ public sealed class AutomationEngineTests
             }
         };
         var logs = new List<EngineLogEntry>();
-        var task = Task("t", Image(), loopWait: false,
-            new KeyAction(),
-            new TapAction
-            {
-                Target = new Target
-                {
-                    Kind = TargetKind.LastMatch,
-                    RefreshMatch = true,
-                    RefreshMatchLoopWait = true,
-                    RefreshMatchTimeoutMs = 1000,
-                },
-            });
+        var task = Task("t", Always, new TapAction { Target = ImageTarget(timeoutMs: 1000) });
 
         await Engine(NewScheme(task), logs: logs).RunAsync(Ct, maxRounds: 1);
 
@@ -869,32 +781,64 @@ public sealed class AutomationEngineTests
     }
 
     [Fact]
-    public async Task Refresh_match_loop_wait_skips_the_action_after_timeout()
+    public async Task Image_match_target_skips_after_loop_wait_timeout()
     {
-        _matcher.Visible["btn"] = new RectI(40, 60, 20, 10);
-        _frames.OnWaitForNewer = f =>
-        {
-            _matcher.Visible.Clear();
-            f.SetColor(1, 2, 3);
-        };
         var logs = new List<EngineLogEntry>();
-        var task = Task("t", Image(), loopWait: false,
-            new KeyAction(),
-            new TapAction
-            {
-                Target = new Target
-                {
-                    Kind = TargetKind.LastMatch,
-                    RefreshMatch = true,
-                    RefreshMatchLoopWait = true,
-                    RefreshMatchTimeoutMs = 400,
-                },
-            });
+        var task = Task("t", Always, new TapAction { Target = ImageTarget(timeoutMs: 400) });
 
         await Engine(NewScheme(task), logs: logs).RunAsync(Ct, maxRounds: 1);
 
         Assert.DoesNotContain(_input.Calls, c => c.Kind == "tap");
         Assert.Contains(logs, l => l.Message.Contains("timed out", StringComparison.Ordinal));
         Assert.True(_clock.ElapsedMs >= 400);
+    }
+
+    [Fact]
+    public async Task Image_match_target_without_loop_wait_skips_immediately()
+    {
+        var logs = new List<EngineLogEntry>();
+        var task = Task("t", Always, new TapAction { Target = ImageTarget(loopWait: false, timeoutMs: 1000) });
+
+        await Engine(NewScheme(task), logs: logs).RunAsync(Ct, maxRounds: 1);
+
+        Assert.Empty(_input.Calls);
+        Assert.Contains(logs, l => l.Message.Contains("not found", StringComparison.Ordinal));
+        Assert.Equal(0, _clock.ElapsedMs);
+    }
+
+    [Fact]
+    public async Task Image_match_target_applies_to_long_press_and_swipe_endpoints_independently()
+    {
+        var scheme = NewScheme(Task("t", Always,
+            new LongPressAction { Target = ImageTarget(), DurationMs = 800 },
+            new SwipeAction { From = Target.At(10, 10), To = ImageTarget(), DurationMs = 300 }));
+        scheme.Templates.Add(new TemplateAsset { Id = "btn2", Name = "other", Png = [1], Size = new SizeI(50, 20) });
+        _matcher.Visible["btn"] = new RectI(10, 20, 20, 10);   // device (200,250)
+        _matcher.Visible["btn2"] = new RectI(60, 30, 20, 10);  // device (700,350)
+
+        await Engine(scheme).RunAsync(Ct, maxRounds: 1);
+
+        var press = Assert.Single(_input.Calls, c => c.Kind == "tap");
+        Assert.Equal(new PointI(200, 250), press.Point);
+        Assert.True(press.DurationMs >= 800);
+        var swipe = Assert.Single(_input.Calls, c => c.Kind == "stroke");
+        Assert.Equal(new PointI(10, 10), swipe.Strokes![0][0].Position.Round());
+        Assert.Equal(new PointI(700, 350), swipe.Strokes![0][^1].Position.Round());
+    }
+
+    [Fact]
+    public async Task Swipe_with_two_image_match_targets_uses_each_match()
+    {
+        var scheme = NewScheme(Task("t", Always,
+            new SwipeAction { From = ImageTarget("btn"), To = ImageTarget("btn2"), DurationMs = 300 }));
+        scheme.Templates.Add(new TemplateAsset { Id = "btn2", Name = "other", Png = [1], Size = new SizeI(50, 20) });
+        _matcher.Visible["btn"] = new RectI(10, 20, 20, 10);   // device (200,250)
+        _matcher.Visible["btn2"] = new RectI(60, 30, 20, 10);  // device (700,350)
+
+        await Engine(scheme).RunAsync(Ct, maxRounds: 1);
+
+        var swipe = Assert.Single(_input.Calls, c => c.Kind == "stroke");
+        Assert.Equal(new PointI(200, 250), swipe.Strokes![0][0].Position.Round());
+        Assert.Equal(new PointI(700, 350), swipe.Strokes![0][^1].Position.Round());
     }
 }

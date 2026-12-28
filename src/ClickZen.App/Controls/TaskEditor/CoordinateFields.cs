@@ -182,7 +182,7 @@ internal static class CoordinateFields
     {
         var loc = ctx.Loc;
         var body = new StackPanel { Spacing = 8 };
-        var kinds = new[] { TargetKind.Point, TargetKind.LastMatch, TargetKind.RandomInArea };
+        var kinds = new[] { TargetKind.Point, TargetKind.LastMatch, TargetKind.ImageMatch, TargetKind.RandomInArea };
         var kind = Ui.Combo(label, kinds.Select(k => loc["Editor_Target_" + k]), Array.IndexOf(kinds, target.Kind), i =>
         {
             target.Kind = kinds[i];
@@ -206,24 +206,21 @@ internal static class CoordinateFields
                     break;
                 case TargetKind.LastMatch:
                     body.Children.Add(Ui.Hint(loc["Editor_Target_LastMatchHint"]));
-                    body.Children.Add(Ui.Check(loc["Editor_Target_RefreshMatch"], target.RefreshMatch,
-                        v =>
-                        {
-                            target.RefreshMatch = v;
-                            Fill();
-                        }, touch));
-                    if (target.RefreshMatch)
-                    {
-                        body.Children.Add(Ui.WaitOptions(ctx, target.RefreshMatchLoopWait,
-                            target.RefreshMatchTimeoutMs,
-                            v => target.RefreshMatchLoopWait = v,
-                            v => target.RefreshMatchTimeoutMs = v, touch,
-                            "Editor_Target_RefreshMatchLoopWait", "Editor_Target_RefreshMatchLoopWaitTip",
-                            "Editor_Target_RefreshMatchTimeout", "Editor_Target_RefreshMatchTimeoutTip"));
-                    }
-
                     body.Children.Add(Point(ctx, loc["Editor_FallbackPoint"], () => target.Point, p => target.Point = p, touch));
                     break;
+                case TargetKind.ImageMatch:
+                {
+                    var match = target.Match ??= new ImageCondition { ExpectFound = true };
+                    match.ExpectFound = true;
+                    var matchPanel = new StackPanel { Spacing = 10 };
+                    ConditionEditors.ImageBody(ctx, match, matchPanel, touch, showExpect: false);
+                    body.Children.Add(matchPanel);
+                    body.Children.Add(Ui.WaitOptions(ctx, target.LoopWait, target.LoopWaitTimeoutMs,
+                        v => target.LoopWait = v, v => target.LoopWaitTimeoutMs = v, touch,
+                        "Editor_Target_LoopWait", "Editor_Target_LoopWaitTip",
+                        "Editor_Target_LoopWaitTimeout", "Editor_Target_LoopWaitTimeoutTip"));
+                    break;
+                }
                 case TargetKind.RandomInArea:
                     body.Children.Add(Area(ctx, loc["Editor_Area"], () => target.Area, r => target.Area = r, touch));
                     break;

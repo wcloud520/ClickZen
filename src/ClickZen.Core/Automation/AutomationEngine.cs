@@ -260,7 +260,6 @@ public sealed class AutomationEngine
         // A match found by the precondition is visible to every rule; a rule's own match only to itself.
         var preMatch = ctx.LastMatch;
         var preScore = ctx.LastScore;
-        var preMatchCondition = ctx.LastMatchCondition;
         var fired = false;
         var stopRepeats = false;
         foreach (var rule in task.Rules.Where(r => r.Enabled))
@@ -268,7 +267,6 @@ public sealed class AutomationEngine
             ct.ThrowIfCancellationRequested();
             ctx.LastMatch = preMatch;
             ctx.LastScore = preScore;
-            ctx.LastMatchCondition = preMatchCondition;
             var ruleLabel = string.IsNullOrEmpty(rule.Name) ? $"{task.Name}: rule" : $"{task.Name} / {rule.Name}";
             if (rule.LoopWait)
             {
@@ -441,7 +439,6 @@ public sealed class AutomationEngine
             // 每次重新评估；不沿用上一次的 match，避免误用坐标
             ctx.LastMatch = null;
             ctx.LastScore = 0;
-            ctx.LastMatchCondition = null;
 
             if (!TaskOrientations.RunsOn(task, _scheme.RefSize, ctx.Screen))
             {
@@ -466,9 +463,6 @@ public sealed class AutomationEngine
 
         /// <summary>Centre of the latest successful image match, in current device pixels.</summary>
         public PointI? LastMatch { get; set; }
-
-        /// <summary>The image condition that produced <see cref="LastMatch"/> (for re-finding before an action).</summary>
-        public ImageCondition? LastMatchCondition { get; set; }
 
         public double LastScore { get; set; }
         public bool TouchedScreen { get; set; }
@@ -547,20 +541,10 @@ public sealed class AutomationEngine
 
     private bool EvalImage(ImageCondition ic, EvalContext ctx)
     {
-        var found = MatchImage(ic, ctx);
-        return found is null ? !ic.ExpectFound : ic.ExpectFound ? found.Value : !found.Value;
-    }
-
-    /// <summary>
-    /// Runs the image match and stores its centre in <see cref="EvalContext.LastMatch"/> when found.
-    /// Returns null when the template or search area is invalid, otherwise whether the image was found.
-    /// </summary>
-    private bool? MatchImage(ImageCondition ic, EvalContext ctx)
-    {
         if (!_templates.TryGetValue(ic.TemplateId, out var template) || template.Png.Length == 0)
         {
             WarnOnce("tpl:" + ic.TemplateId, $"{ctx.Task.Name}: template is missing", ctx.Task.Id);
-            return null;
+            return !ic.ExpectFound;
         }
 
         var frame = ctx.Frame;
@@ -572,7 +556,7 @@ public sealed class AutomationEngine
         var frameArea = map.DeviceToFrameRect(deviceArea);
         if (frameArea.IsEmpty)
         {
-            return null;
+            return !ic.ExpectFound;
         }
 
         var scale = ((double)frame.Width / refSize.Width + (double)frame.Height / refSize.Height) / 2;
@@ -581,10 +565,9 @@ public sealed class AutomationEngine
         {
             ctx.LastMatch = map.ClampToDevice(map.FrameToDevicePoint(result.Center));
             ctx.LastScore = result.Score;
-            ctx.LastMatchCondition = ic;
         }
 
-        return result.Found;
+        return ic.ExpectFound ? result.Found : !result.Found;
     }
 
     private bool EvalColor(ColorCondition cc, EvalContext ctx)
@@ -739,14 +722,20 @@ public sealed class AutomationEngine
         {
             case TapAction tap:
             {
-                if (!await TryRefreshMatchAsync(tap.Target, ctx, ct))
+                PointI? match = null;
+                if (tap.Target.Kind == TargetKind.ImageMatch)
                 {
-                    break;
+                    if (!await TryMatchTargetAsync(tap.Target, ctx, ct))
+                    {
+                        break;
+                    }
+
+                    match = ctx.LastMatch;
                 }
 
                 for (var i = 0; i < Math.Max(1, tap.Count); i++)
                 {
-                    var p = ResolveTarget(tap.Target, ctx, jitter: true);
+                    var p = ResolveTarget(tap.Target, ctx, jitter: true, explicitMatch: match);
                     await _env.Input.TapAsync(p, Math.Max(1, _humanizer.Duration(60, h)), ct);
                     MarkTouched(ctx);
                     if (i < tap.Count - 1)
@@ -759,23 +748,49 @@ public sealed class AutomationEngine
             }
 
             case LongPressAction lp:
-                if (await TryRefreshMatchAsync(lp.Target, ctx, ct))
+            {
+                PointI? match = null;
+                if (lp.Target.Kind == TargetKind.ImageMatch)
                 {
-                    await _env.Input.TapAsync(ResolveTarget(lp.Target, ctx, jitter: true), Math.Max(50, _humanizer.Duration(lp.DurationMs, h)), ct);
-                    MarkTouched(ctx);
+                    if (!await TryMatchTargetAsync(lp.Target, ctx, ct))
+                    {
+                        break;
+                    }
+
+                    match = ctx.LastMatch;
                 }
 
+                await _env.Input.TapAsync(ResolveTarget(lp.Target, ctx, jitter: true, explicitMatch: match), Math.Max(50, _humanizer.Duration(lp.DurationMs, h)), ct);
+                MarkTouched(ctx);
                 break;
+            }
 
             case SwipeAction sw:
             {
-                if (!await TryRefreshMatchAsync(sw.From, ctx, ct) || !await TryRefreshMatchAsync(sw.To, ctx, ct))
+                PointI? fromMatch = null;
+                if (sw.From.Kind == TargetKind.ImageMatch)
                 {
-                    break;
+                    if (!await TryMatchTargetAsync(sw.From, ctx, ct))
+                    {
+                        break;
+                    }
+
+                    fromMatch = ctx.LastMatch;
                 }
 
-                var from = ResolveTarget(sw.From, ctx, jitter: true);
-                var to = ResolveTarget(sw.To, ctx, jitter: true);
+                PointI? toMatch = null;
+                if (sw.To.Kind == TargetKind.ImageMatch)
+                {
+                    if (!await TryMatchTargetAsync(sw.To, ctx, ct))
+                    {
+                        break;
+                    }
+
+                    toMatch = ctx.LastMatch;
+                }
+
+                var from = ResolveTarget(sw.From, ctx, jitter: true, explicitMatch: fromMatch);
+                var to = ResolveTarget(sw.To, ctx, jitter: true, explicitMatch: toMatch);
                 var path = _humanizer.SwipePath(from, to, Math.Max(20, _humanizer.Duration(sw.DurationMs, h)), h);
                 await _env.Input.StrokeAsync(path, ct);
                 MarkTouched(ctx);
@@ -863,26 +878,27 @@ public sealed class AutomationEngine
         }
     }
 
-    /// <summary>
-    /// Re-runs the image match that produced <see cref="EvalContext.LastMatch"/> on the latest frame.
-    /// When <see cref="Target.RefreshMatchLoopWait"/> is set, keeps polling until the image reappears or
-    /// <see cref="Target.RefreshMatchTimeoutMs"/> elapses. Returns false when the action must be skipped.
-    /// </summary>
-    private async Task<bool> TryRefreshMatchAsync(Target t, EvalContext ctx, CancellationToken ct)
+    private void MarkTouched(EvalContext ctx)
     {
-        if (t.Kind != TargetKind.LastMatch || !t.RefreshMatch)
-        {
-            return true;
-        }
+        ctx.TouchedScreen = true;
+        _needFreshFrame = true;
+        _actionFrameSequence = Math.Max(_actionFrameSequence, ctx.Frame.Sequence);
+    }
 
-        var cond = ctx.LastMatchCondition;
-        if (cond is null)
+    /// <summary>
+    /// Matches an image-match target on the latest frame; with <see cref="Target.LoopWait"/> enabled,
+    /// keeps polling until the image is found or <see cref="Target.LoopWaitTimeoutMs"/> elapses.
+    /// Returns false when the action must be skipped.
+    /// </summary>
+    private async Task<bool> TryMatchTargetAsync(Target t, EvalContext ctx, CancellationToken ct)
+    {
+        var cond = t.Match;
+        if (cond is null || string.IsNullOrEmpty(cond.TemplateId))
         {
-            Emit(LogLevel.Warning, $"{ctx.Task.Name}: cannot re-find image: no recent image match", ctx.Task.Id);
+            Emit(LogLevel.Warning, $"{ctx.Task.Name}: image match target has no template, action skipped", ctx.Task.Id);
             return false;
         }
 
-        var expectedOrientation = TaskOrientations.Of(ctx.Screen);
         var waitStart = _env.Clock.ElapsedMs;
         var interval = Math.Max(1, _scheme.Settings.CheckIntervalMs);
         var first = true;
@@ -894,7 +910,7 @@ public sealed class AutomationEngine
             if (_scheme.Settings.MaxRunSeconds > 0 &&
                 _env.Clock.ElapsedMs - _startMs >= _scheme.Settings.MaxRunSeconds * 1000L)
             {
-                Emit(LogLevel.Warning, $"{ctx.Task.Name}: re-find image stopped (scheme time limit reached)", ctx.Task.Id);
+                Emit(LogLevel.Warning, $"{ctx.Task.Name}: image match target stopped (scheme time limit reached)", ctx.Task.Id);
                 return false;
             }
 
@@ -907,7 +923,6 @@ public sealed class AutomationEngine
             else
             {
                 await _env.Clock.DelayAsync(TimeSpan.FromMilliseconds(interval), ct);
-
                 var frame = await NextFrameAsync(ct);
                 if (frame is null)
                 {
@@ -919,51 +934,38 @@ public sealed class AutomationEngine
             }
 
             first = false;
-            if (TaskOrientations.Of(ctx.Screen) != expectedOrientation)
-            {
-                Emit(LogLevel.Warning, $"{ctx.Task.Name}: re-find image skipped (screen rotated)", ctx.Task.Id);
-                return false;
-            }
-
             ctx.LastMatch = null;
             ctx.LastScore = 0;
             ctx.LastMatchCondition = null;
             var found = MatchImage(cond, ctx);
             if (found == true)
             {
-                Emit(LogLevel.Debug, $"{ctx.Task.Name}: re-found image \"{cond.TemplateId}\" at {ctx.LastMatch} (score {ctx.LastScore:F2})", ctx.Task.Id);
+                Emit(LogLevel.Debug, $"{ctx.Task.Name}: image target \"{cond.TemplateId}\" matched at {ctx.LastMatch} (score {ctx.LastScore:F2})", ctx.Task.Id);
                 return true;
             }
 
-            // Missing template / invalid search area cannot be fixed by waiting.
-            if (found is null || !t.RefreshMatchLoopWait)
+            // Missing template asset or invalid search area cannot be fixed by waiting.
+            if (found is null || !t.LoopWait)
             {
-                Emit(LogLevel.Warning, $"{ctx.Task.Name}: re-find image \"{cond.TemplateId}\" failed, action skipped", ctx.Task.Id);
+                Emit(LogLevel.Warning, $"{ctx.Task.Name}: image target \"{cond.TemplateId}\" not found, action skipped", ctx.Task.Id);
                 return false;
             }
 
-            if (t.RefreshMatchTimeoutMs > 0 && _env.Clock.ElapsedMs - waitStart >= t.RefreshMatchTimeoutMs)
+            if (t.LoopWaitTimeoutMs > 0 && _env.Clock.ElapsedMs - waitStart >= t.LoopWaitTimeoutMs)
             {
-                Emit(LogLevel.Warning, $"{ctx.Task.Name}: re-find image \"{cond.TemplateId}\" timed out, action skipped", ctx.Task.Id);
+                Emit(LogLevel.Warning, $"{ctx.Task.Name}: image target \"{cond.TemplateId}\" timed out, action skipped", ctx.Task.Id);
                 return false;
             }
         }
     }
 
-    private void MarkTouched(EvalContext ctx)
-    {
-        ctx.TouchedScreen = true;
-        _needFreshFrame = true;
-        _actionFrameSequence = Math.Max(_actionFrameSequence, ctx.Frame.Sequence);
-    }
-
-    private PointI ResolveTarget(Target t, EvalContext ctx, bool jitter)
+    private PointI ResolveTarget(Target t, EvalContext ctx, bool jitter, PointI? explicitMatch = null)
     {
         var refSize = RefSize(ctx.Screen);
         PointI p;
         switch (t.Kind)
         {
-            case TargetKind.LastMatch when ctx.LastMatch is { } m:
+            case TargetKind.LastMatch or TargetKind.ImageMatch when (explicitMatch ?? ctx.LastMatch) is { } m:
                 p = m;
                 break;
             case TargetKind.RandomInArea when !t.Area.IsEmpty:

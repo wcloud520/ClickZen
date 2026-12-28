@@ -411,14 +411,16 @@
   <data name="Editor_Target" xml:space="preserve"><value>Target</value></data>
   <data name="Editor_Target_Point" xml:space="preserve"><value>Fixed point</value></data>
   <data name="Editor_Target_LastMatch" xml:space="preserve"><value>Last image match</value></data>
+  <data name="Editor_Target_ImageMatch" xml:space="preserve"><value>Image match</value></data>
   <data name="Editor_Target_RandomInArea" xml:space="preserve"><value>Random point in area</value></data>
   <data name="Editor_Target_LastMatchHint" xml:space="preserve"><value>Uses the centre of the latest image match in this rule (or the precondition); falls back to the point below.</value></data>
-  <data name="Editor_Target_RefreshMatch" xml:space="preserve"><value>Re-find image (re-match on the latest frame before acting)</value></data>
-  <data name="Editor_Target_RefreshMatchLoopWait" xml:space="preserve"><value>Loop wait for image</value></data>
-  <data name="Editor_Target_RefreshMatchLoopWaitTip" xml:space="preserve"><value>When enabled, keep polling for the image on re-find failures until the timeout elapses; skip the action if still not found.</value></data>
-  <data name="Editor_Target_RefreshMatchTimeout" xml:space="preserve"><value>Find timeout (ms)</value></data>
-  <data name="Editor_Target_RefreshMatchTimeoutTip" xml:space="preserve"><value>Maximum time to keep looking for the image; 0 means no timeout (still bounded by the scheme's time limit).</value></data>
+  <data name="Editor_Target_ImageMatchHint" xml:space="preserve"><value>Matches the chosen template in the search area on the latest frame before acting, using the match centre as the target.</value></data>
   <data name="Editor_Target_LastMatchShort" xml:space="preserve"><value>match</value></data>
+  <data name="Editor_Target_ImageMatchShort" xml:space="preserve"><value>image match {0}</value></data>
+  <data name="Editor_Target_LoopWait" xml:space="preserve"><value>Loop wait for image</value></data>
+  <data name="Editor_Target_LoopWaitTip" xml:space="preserve"><value>When enabled, keep polling for the image until the timeout elapses; skip the action if still not found.</value></data>
+  <data name="Editor_Target_LoopWaitTimeout" xml:space="preserve"><value>Find timeout (ms)</value></data>
+  <data name="Editor_Target_LoopWaitTimeoutTip" xml:space="preserve"><value>Maximum time to keep looking for the image; 0 means no timeout (still bounded by the scheme's time limit).</value></data>
   <data name="Editor_Target_RandomShort" xml:space="preserve"><value>random in {0}</value></data>
   <data name="Editor_AddCondition" xml:space="preserve"><value>Add condition</value></data>
   <data name="Editor_AddSubgroup" xml:space="preserve"><value>Add subgroup</value></data>

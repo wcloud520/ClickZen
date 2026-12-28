@@ -90,7 +90,12 @@ public static class TaskOrientations
         });
     }
 
-    private static bool IsPlaced(Target? t) => t is not null && (t.Kind == TargetKind.RandomInArea ? !t.Area.IsEmpty : t.Point != default);
+    private static bool IsPlaced(Target? t) => t is not null && t.Kind switch
+    {
+        TargetKind.RandomInArea => !t.Area.IsEmpty,
+        TargetKind.ImageMatch => t.Match is { } m && (!string.IsNullOrEmpty(m.TemplateId) || !m.Area.IsEmpty),
+        _ => t.Point != default,
+    };
 
     /// <summary>
     /// The orientation the task runs on: the one set on it; for an unset task with coordinates the orientation of

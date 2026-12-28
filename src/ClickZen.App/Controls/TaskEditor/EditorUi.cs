@@ -371,7 +371,7 @@ internal static class Ui
         return cb;
     }
 
-    /// <summary>"Loop wait" checkbox paired with a wait-timeout box (shared by preconditions, rules and target re-find).</summary>
+    /// <summary>"Loop wait" checkbox paired with a wait-timeout box (shared by preconditions, rules and image-match targets).</summary>
     public static FrameworkElement WaitOptions(EditorContext ctx, bool wait, int timeoutMs,
         Action<bool> setWait, Action<int> setTimeout, Action touch,
         string waitKey = "Editor_LoopWait", string waitTipKey = "Editor_LoopWaitTip",

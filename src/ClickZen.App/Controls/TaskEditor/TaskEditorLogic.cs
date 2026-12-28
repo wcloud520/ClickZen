@@ -460,10 +460,10 @@ public static class TaskEditorLogic
         var text = a switch
         {
             TapAction t => t.Count > 1
-                ? loc.Format("Editor_Sum_TapN", TargetText(loc, t.Target), t.Count)
-                : loc.Format("Editor_Sum_Tap", TargetText(loc, t.Target)),
-            LongPressAction lp => loc.Format("Editor_Sum_LongPress", TargetText(loc, lp.Target), lp.DurationMs),
-            SwipeAction s => loc.Format("Editor_Sum_Swipe", TargetText(loc, s.From), TargetText(loc, s.To), s.DurationMs),
+                ? loc.Format("Editor_Sum_TapN", TargetText(loc, t.Target, scheme), t.Count)
+                : loc.Format("Editor_Sum_Tap", TargetText(loc, t.Target, scheme)),
+            LongPressAction lp => loc.Format("Editor_Sum_LongPress", TargetText(loc, lp.Target, scheme), lp.DurationMs),
+            SwipeAction s => loc.Format("Editor_Sum_Swipe", TargetText(loc, s.From, scheme), TargetText(loc, s.To, scheme), s.DurationMs),
             KeyAction k => loc.Format("Editor_Sum_Key", KeyText(loc, k.KeyCode)),
             TextAction tx => loc.Format("Editor_Sum_Text", Ellipsis(tx.Text)),
             WaitAction w => w.MaxMs > w.MinMs
@@ -503,11 +503,15 @@ public static class TaskEditorLogic
             b.Actions.Count);
     }
 
-    public static string TargetText(ILocalizer loc, Target t)
+    public static string TargetText(ILocalizer loc, Target t, Scheme? scheme = null)
     {
         var baseText = t.Kind switch
         {
             TargetKind.LastMatch => loc["Editor_Target_LastMatchShort"],
+            TargetKind.ImageMatch => loc.Format("Editor_Target_ImageMatchShort",
+                t.Match is { TemplateId.Length: > 0 } m
+                    ? TemplateName(scheme, m.TemplateId)
+                    : loc["Editor_NoTemplate"]),
             TargetKind.RandomInArea => loc.Format("Editor_Target_RandomShort", AreaText(t.Area)),
             _ => "(" + t.Point + ")",
         };
